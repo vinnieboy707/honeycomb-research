@@ -78,7 +78,14 @@ export function dexThread(ctx) {
 function planRow(ctx, plan) {
   const stats = ctx.db.prepare('SELECT * FROM plan_samples WHERE plan_id = ? ORDER BY block').all(plan.id);
   if (stats.length === 0) {
-    return { plan, stats: null, net: measured({ name: plan.id, value: null, n: 0, window: '', source: '', bound: '' }), perMonth: measured({ name: 'per month', value: null, n: 0, window: '', source: '', bound: '' }) };
+    // A blocked plan claims no number, so it gets no refusal either.
+    return {
+      plan,
+      stats: null,
+      empty: plan.status === 'blocked' ? 'blocked: no plan until the fact above is documented' : null,
+      net: measured({ name: plan.id, value: null, n: 0, window: '', source: '', bound: '' }),
+      perMonth: measured({ name: 'per month', value: null, n: 0, window: '', source: '', bound: '' }),
+    };
   }
   const nets = stats.map((s) => s.net_usd);
   const n = stats.length;
@@ -203,8 +210,8 @@ export function renderHtml(ctx, state) {
     return `<tr>
       <td><b>${escapeHtml(p.title)}</b><div class="sub">${escapeHtml(p.id)}</div></td>
       <td>${verdict}</td>
-      <td>${escapeHtml(show(r.net, (v) => money(v)))}</td>
-      <td>${escapeHtml(show(r.perMonth, (v) => `${money(v)}/mo`))}</td>
+      <td>${r.empty ? escapeHtml(r.empty) : escapeHtml(show(r.net, (v) => money(v)))}</td>
+      <td>${r.empty ? '' : escapeHtml(show(r.perMonth, (v) => `${money(v)}/mo`))}</td>
     </tr>`;
   }).join('');
 
