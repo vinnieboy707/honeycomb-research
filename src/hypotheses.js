@@ -8,6 +8,7 @@ import { baseVenues } from './venues.js';
 import { baseFeeStats, venueStats } from './ingest.js';
 import { addSample, countSamples, kvJson, samplesFor } from './db.js';
 import { evaluateNiche } from './niche.js';
+import { findFact } from './facts.js';
 
 const CHAIN_BPS = {
   arbitrum: 7,
@@ -124,17 +125,19 @@ export const TESTS = {
     };
   },
 
-  // 3. Do Base DEX pools show a price gap? Accumulates one sample per cycle.
+  // 3. Do Base DEX pools show a price gap? This stores the GROSS gap only:
+  // the difference between the two pool mids, with no fees subtracted. It is
+  // labelled gross everywhere, and it is never shown as an edge.
   async dex_gap(ctx) {
     const a = await ctx.prices.poolPrice(500);
     const b = await ctx.prices.poolPrice(3000);
     if (!a || !b) {
       return {
         status: 'blocked',
-        metric: 'spread_bps',
+        metric: 'gross_spread_bps',
         value: null,
         unit: 'bps',
-        samples: countSamples(ctx.db, 'dex_gap', 'spread_bps'),
+        samples: countSamples(ctx.db, 'dex_gap', 'gross_spread_bps'),
         notes: `no two Uniswap V3 WETH/USDC pools readable on Base (500:${a ? 'ok' : 'missing'} 3000:${b ? 'ok' : 'missing'})`,
       };
     }
@@ -142,24 +145,24 @@ export const TESTS = {
     const spreadBps = ((Math.abs(a.usd - b.usd) / lo) * 10000);
     addSample(ctx.db, {
       hypothesisId: 'dex_gap',
-      metric: 'spread_bps',
+      metric: 'gross_spread_bps',
       value: round(spreadBps, 4),
       unit: 'bps',
       chain: 'base',
       block: ctx.head,
-      meta: { weth_usd_500: round(a.usd, 4), weth_usd_3000: round(b.usd, 4), pool500: a.pool, pool3000: b.pool, fee_a: 500, fee_b: 3000 },
+      meta: { gross: true, weth_usd_500: round(a.usd, 4), weth_usd_3000: round(b.usd, 4), pool500: a.pool, pool3000: b.pool, fee_a: 500, fee_b: 3000 },
     });
-    const n = countSamples(ctx.db, 'dex_gap', 'spread_bps');
-    const values = samplesFor(ctx.db, 'dex_gap', 'spread_bps').map((r) => r.value);
+    const n = countSamples(ctx.db, 'dex_gap', 'gross_spread_bps');
+    const values = samplesFor(ctx.db, 'dex_gap', 'gross_spread_bps').map((r) => r.value);
     const med = median(values);
     return {
       status: n >= ctx.config.caps.minSamples ? 'confirmed' : 'collecting',
-      metric: 'spread_bps',
+      metric: 'gross_spread_bps',
       value: round(med, 4),
-      unit: 'bps',
+      unit: 'bps (gross, before fees)',
       samples: n,
-      notes: `WETH/USDC: $${a.usd.toFixed(2)} (fee 500) vs $${b.usd.toFixed(2)} (fee 3000) = ${spreadBps.toFixed(2)} bps now; median ${med === null ? 'n/a' : med.toFixed(2)} bps over ${n}/${ctx.config.caps.minSamples} samples`,
-      evidence: { weth_usd_500: round(a.usd, 4), weth_usd_3000: round(b.usd, 4), sample_count: n },
+      notes: `GROSS only: WETH/USDC $${a.usd.toFixed(2)} (0.05% pool) vs $${b.usd.toFixed(2)} (0.30% pool) = ${spreadBps.toFixed(2)} bps now; median ${med === null ? 'n/a' : med.toFixed(2)} bps gross over ${n}/${ctx.config.caps.minSamples} samples. The pools charge 5 bps and 30 bps, so this gross number is not an edge`,
+      evidence: { gross: true, weth_usd_500: round(a.usd, 4), weth_usd_3000: round(b.usd, 4), sample_count: n },
     };
   },
 
@@ -238,45 +241,38 @@ export const TESTS = {
 
   // 7. Does the DEX gap survive fees and gas?
   async gap_net(ctx) {
-    const rows = samplesFor(ctx.db, 'dex_gap', 'spread_bps');
+    const rows = samplesFor(ctx.db, 'dex_gap', 'gross_spread_bps');
     const min = ctx.config.caps.minSamples;
-    if (rows.length < min) {
-      return { status: 'collecting', metric: 'net_gap_bps', value: null, unit: 'bps', samples: rows.length, notes: `${rows.length}/${min} spread samples; needs ${min} before the net number is real` };
+    const feeA = Number(findFact(ctx.db, 'fee_bps', 'swap_fee_bps', { venue: 'uniswap-v3-500' })?.value ?? 5);
+    const feeB = Number(findFact(ctx.db, 'fee_bps', 'swap_fee_bps', { venue: 'uniswap-v3-3000' })?.value ?? 30);
+    const flashBps = Number(findFact(ctx.db, 'fee_bps', 'flash_fee_bps', { venue: 'aave-v3' })?.value ?? 5);
+    const feeBps = feeA + feeB + flashBps;
+    if (rows.length === 0) {
+      return { status: 'collecting', metric: 'net_gap_bps', value: null, unit: 'bps', samples: 0, notes: 'no gross samples yet' };
     }
     const spreads = rows.map((r) => r.value);
-    const meta = rows.at(-1).meta_json ? JSON.parse(rows.at(-1).meta_json) : {};
-    const feeBps = ((meta.fee_a ?? 500) + (meta.fee_b ?? 3000)) / 100;
-    const position = ctx.config.caps.positionUsd;
-    const gas = await gasCostUsd(ctx, 180000, 'base');
+    const position = ctx.config.caps.tradeUsd;
+    const gas = await gasCostUsd(ctx, ctx.config.caps.gasUnitsPerRoundTrip, 'base');
     if (gas.usd === null) {
       return { status: 'blocked', metric: 'net_gap_bps', value: null, unit: 'bps', samples: rows.length, notes: `cannot price gas: ${gas.source}` };
     }
     const gasBps = (gas.usd / position) * 10000;
     const med = median(spreads);
-    const netBps = med - feeBps - gasBps;
-    const profitable = spreads.filter((s) => s - feeBps - gasBps > 0).length;
-    const rate = profitable / spreads.length;
-    const opsPerMonth = rate * (30 * 24 * 60) / (ctx.config.intervalMs / 60000);
-    const netPerOpUsd = (position * netBps) / 10000 - gas.usd;
-    const niche = evaluateNiche({
-      key: 'dex-gap-weth-usdc-base',
-      name: 'Uniswap V3 WETH/USDC price gap on Base',
-      netPerOpUsd: round(netPerOpUsd, 4),
-      samples: rows.length,
-      opsPerMonth,
-      positionUsd: position,
-      caps: ctx.config.caps,
-      assumption: `one trade per profitable 15-minute observation, ${(feeBps).toFixed(0)} bps pool fees and $${gas.usd.toFixed(4)} gas included`,
-    });
+    const nets = spreads.map((s) => s - feeBps - gasBps);
+    const netBps = median(nets);
+    const profitable = nets.filter((s) => s > 0).length;
+    // A negative net is closed at once: the fee floor alone kills it. A positive
+    // net still needs 30 samples before it is called confirmed.
     return {
-      status: netBps > 0 ? 'confirmed' : 'dead',
+      status: netBps > 0 ? (rows.length >= min ? 'confirmed' : 'collecting') : 'dead',
       metric: 'net_gap_bps',
       value: round(netBps, 4),
       unit: 'bps',
       samples: rows.length,
-      notes: `median gap ${med.toFixed(2)} bps - ${feeBps.toFixed(0)} bps fees - ${gasBps.toFixed(2)} bps gas = ${netBps.toFixed(2)} bps net; ${profitable}/${spreads.length} samples were profitable; at $${position} size that is $${netPerOpUsd.toFixed(3)}/op`,
-      evidence: { median_spread_bps: round(med, 4), fee_bps: feeBps, gas_bps: round(gasBps, 4), gas_usd: gas.usd, profitable, rate: round(rate, 4) },
-      niche: niche.ok ? { ...niche, sampler: 'dex_gap' } : null,
+      notes: netBps > 0
+        ? `${med.toFixed(2)} bps gross - ${feeA} bps entry pool - ${feeB} bps exit pool - ${flashBps} bps flash loan - ${gasBps.toFixed(2)} bps gas = ${netBps.toFixed(2)} bps net over ${rows.length} samples (${profitable} positive)`
+        : `DEX gap closed: ${med.toFixed(2)} bps gross is negative after ${feeA} bps entry pool, ${feeB} bps exit pool, ${flashBps} bps flash loan and ${gasBps.toFixed(2)} bps gas = ${netBps.toFixed(2)} bps net over ${rows.length} samples (${profitable} positive). A gap between a 5 bps pool and a 30 bps pool is not an edge`,
+      evidence: { median_gross_bps: round(med, 4), pool_fee_bps: feeA + feeB, flash_fee_bps: flashBps, gas_bps: round(gasBps, 4), gas_usd: gas.usd, profitable, window: `${rows.length} samples` },
     };
   },
 
