@@ -6,12 +6,11 @@ import path from 'node:path';
 import { config as baseConfig } from '../src/config.js';
 import { openDb, closeDb, addSample } from '../src/db.js';
 import { makeContext, runCycle } from '../src/cycle.js';
-import { seedBacklog, seedBaseline } from '../src/backlog.js';
 import { mockFetch, makeLog, word, addrWord } from './helpers/mockChain.js';
 import { AAVE_POOL_BASE, topics, WETH_BASE } from '../src/venues.js';
 import { USDC_BASE } from '../src/prices.js';
 
-function setup({ logs = [], head = 100000, baseFeeGwei = 0.005, ethPriceUsd = 3000, alertsEnabled = false } = {}) {
+function setup({ logs = [], head = 100000, baseFeeGwei = 0.005, ethPriceUsd = 3000 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-cycle-'));
   const config = {
     ...baseConfig,
@@ -26,7 +25,7 @@ function setup({ logs = [], head = 100000, baseFeeGwei = 0.005, ethPriceUsd = 30
     rpcMaxCallsPerCycle: 600,
     rpcGapMs: 0,
     recentBlockWindow: 2,
-    alertsEnabled,
+    alertsEnabled: false,
     chains: {
       ...baseConfig.chains,
       base: { ...baseConfig.chains.base, rpc: 'http://mock-base' },
@@ -53,139 +52,72 @@ function aaveLiquidation(block = 99000, debtUsd = 1000) {
   return makeLog({
     address: AAVE_POOL_BASE,
     topic0: topics.aaveLiquidation,
-    topics: [
-      addrWord(WETH_BASE),
-      addrWord(USDC_BASE),
-      addrWord('0x1111111111111111111111111111111111111111'),
-    ],
+    topics: [addrWord(WETH_BASE), addrWord(USDC_BASE), addrWord('0x1111111111111111111111111111111111111111')],
     data: `0x${word(debtUsd, 6)}${word(0.35, 18)}${addrWord('0x2222222222222222222222222222222222222222')}${word(0)}`,
     block,
     txHash: '0xaaaa000000000000000000000000000000000000000000000000000000000001',
   });
 }
 
-test('a cycle reads Base, ingests one liquidation, and tests the floor hypothesis', async () => {
+test('one cycle builds the registry, composes plans, simulates, and writes the page', async () => {
   const { config, db, ctx, stats } = setup({ logs: [aaveLiquidation()] });
   const res = await runCycle(ctx);
 
   assert.equal(res.eventsNew, 1, 'one Aave liquidation stored');
-  assert.equal(res.hypothesis, 'h-floor-volume');
-  assert.equal(res.status, 'confirmed');
-  assert.ok(res.result.value >= 49.9 && res.result.value <= 50.1, `p25 bonus ~$50, got ${res.result.value}`);
-  assert.match(res.result.notes, /1\/1 priced Aave liquidations paid a bonus/);
+  assert.ok(res.facts.facts >= 20, `registry grew, got ${res.facts.facts}`);
+  assert.ok(res.plans.total >= 8, `plans composed, got ${res.plans.total}`);
+  assert.ok(res.plans.samples >= 1, 'at least one plan was simulated this cycle');
 
   for (const [from, to] of stats.logRanges) assert.ok(to - from + 1 <= 2000, 'never ask for more than 2000 blocks');
 
-  const row = db.prepare("SELECT * FROM venue_events WHERE venue = 'aave-v3'").get();
-  assert.equal(Math.round(row.debt_usd), 1000);
-  assert.equal(Math.round(row.bonus_usd), 50);
+  const sample = db.prepare('SELECT * FROM plan_samples LIMIT 1').get();
+  assert.ok(sample, 'a plan sample is stored');
+  assert.ok(Number.isFinite(sample.net_usd), 'net is a dollar figure');
+  assert.ok(Number.isFinite(sample.gas_usd) && sample.gas_usd > 0, 'gas is charged in the sample');
+  assert.ok(Number.isFinite(sample.flash_fee_usd), 'flash loan fee is charged');
+  assert.ok(sample.net_bps < sample.gross_bps, 'net is below gross');
 
   assert.ok(fs.existsSync(config.reportPath), 'report written');
-  assert.ok(fs.existsSync(config.reportJsonPath), 'report state written');
+  const html = fs.readFileSync(config.reportPath, 'utf8');
+  assert.match(html, /Ranked plans/);
+  assert.ok(html.indexOf('class="topline"') < html.indexOf('Ranked plans'), 'the sentence comes first');
+
+  const facts = db.prepare('SELECT * FROM facts LIMIT 3').all();
+  assert.ok(facts.every((f) => f.source_doc && f.source_quote), 'every fact names its document and quote');
   closeDb(db);
 });
 
-test('the next cycle answers the winnable-venue question with a net number', async () => {
-  const { db, ctx, stats } = setup({ logs: [aaveLiquidation()] });
-  await runCycle(ctx);
-  const logCallsAfterIngest = stats.byMethod.eth_getLogs ?? 0;
-  const second = await runCycle(ctx);
-  assert.equal(second.hypothesis, 'h-winnable-base');
-  assert.equal(second.status, 'confirmed');
-  // $50 median bonus minus about $0.006 gas, measured, not assumed
-  assert.ok(second.result.value > 49 && second.result.value < 50, `net per liquidation ${second.result.value}`);
-  assert.equal(stats.byMethod.eth_getLogs, logCallsAfterIngest, 'no repeated log fetch for the same window');
-  closeDb(db);
-});
-
-test('the stopping rule fires only with 30 samples and a positive net', async () => {
-  const { config, db, ctx, alerts } = setup({ alertsEnabled: true });
-  seedBacklog(db);
-  seedBaseline(db);
-  db.prepare("UPDATE hypotheses SET status = 'dead' WHERE id <> 'h-gap-net'").run();
-  db.prepare("UPDATE hypotheses SET status = 'open' WHERE id = 'h-gap-net'").run();
-  for (let i = 0; i < 30; i += 1) {
-    addSample(db, {
-      hypothesisId: 'dex_gap',
-      metric: 'spread_bps',
-      value: 50,
-      unit: 'bps',
-      chain: 'base',
-      block: 99000 + i,
-      meta: { weth_usd_500: 3000, weth_usd_3000: 2985, fee_a: 500, fee_b: 3000 },
-    });
-  }
-
-  const res = await runCycle(ctx);
-  assert.equal(res.hypothesis, 'h-gap-net');
-  assert.equal(res.status, 'confirmed');
-  assert.ok(res.niche, 'niche recorded');
-  assert.ok(res.niche.usdPerMonth > 0);
-  assert.equal(alerts.length, 1, 'one alert sent');
-  assert.match(alerts[0].body, /niche|Net after gas/i);
-  assert.match(alerts[0].body, /per month/);
-
-  const finding = db.prepare('SELECT * FROM findings').get();
-  assert.ok(finding, 'finding stored');
-  assert.ok(fs.existsSync(finding.path), 'finding page on disk');
-  assert.match(fs.readFileSync(finding.path, 'utf8'), /Worth about \$/);
-
-  const niche = db.prepare('SELECT * FROM niches').get();
-  assert.ok(niche.usd_per_month > 0);
-  assert.ok(niche.samples >= 30);
-
-  // Second run must not duplicate the alert or the finding.
-  await runCycle(ctx);
-  assert.equal(alerts.length, 1);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM findings').get().n, 1);
-  closeDb(db);
-});
-
-test('a found niche is monitored every cycle, then lost when the net goes to zero', async () => {
-  const { db, ctx, alerts } = setup({ alertsEnabled: true });
-  seedBacklog(db);
-  seedBaseline(db);
-  db.prepare("UPDATE hypotheses SET status = 'dead' WHERE id <> 'h-gap-net'").run();
-  db.prepare("UPDATE hypotheses SET status = 'open' WHERE id = 'h-gap-net'").run();
-  for (let i = 0; i < 30; i += 1) {
-    addSample(db, {
-      hypothesisId: 'dex_gap', metric: 'spread_bps', value: 50, unit: 'bps', chain: 'base', block: 99000 + i,
-      meta: { weth_usd_500: 3000, weth_usd_3000: 2985, fee_a: 500, fee_b: 3000 },
-    });
-  }
-
-  const found = await runCycle(ctx);
-  assert.ok(found.niche, 'niche found');
-  assert.ok(['found', 'monitoring'].includes(db.prepare('SELECT status FROM niches').get().status));
-  assert.equal(alerts.length, 1);
-
-  const second = await runCycle(ctx);
-  assert.equal(second.monitoring.length, 1, 'niche monitored on the next cycle');
-  assert.equal(db.prepare('SELECT status FROM niches').get().status, 'monitoring');
-  assert.equal(alerts.length, 1, 'no repeated alert while the edge holds');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM findings').get().n, 1);
-
-  // The gap collapses: 40 zero-spread samples.
-  for (let i = 0; i < 40; i += 1) {
-    addSample(db, { hypothesisId: 'dex_gap', metric: 'spread_bps', value: 0, unit: 'bps', chain: 'base', block: 99500 + i });
-  }
-  await runCycle(ctx);
-  assert.equal(db.prepare('SELECT status FROM niches').get().status, 'lost');
-  assert.equal(db.prepare("SELECT status FROM hypotheses WHERE id = 'h-gap-net'").get().status, 'open', 'thread reopens');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM findings').get().n, 1, 'no second finding page');
-  assert.equal(alerts.length, 2, 'one alert for found, one for lost');
-  assert.match(alerts[1].body, /no longer clears the floor/);
-  closeDb(db);
-});
-
-test('a claim from a document is tested and recorded with its source', async () => {
+test('the DEX thread is measured net and closed when the fees kill it', async () => {
   const { config, db, ctx } = setup();
-  fs.writeFileSync(path.join(config.inboxDir, 'idea.md'), 'A lower profit floor would open real volume on liquidations.\n');
-  const res = await runCycle(ctx);
-  assert.ok(res.docsIngested === 1);
-  const claim = db.prepare("SELECT * FROM hypotheses WHERE kind = 'claim'").get();
-  assert.equal(claim.source, 'idea.md');
-  assert.equal(claim.test_key, 'floor');
-  assert.ok(['open', 'collecting', 'confirmed', 'dead'].includes(claim.status));
+  for (let i = 0; i < 6; i += 1) {
+    addSample(db, { hypothesisId: 'dex_gap', metric: 'gross_spread_bps', value: 9.23, unit: 'bps', chain: 'base', block: 99000 + i });
+  }
+  const res = await runCycle(ctx, { skipIngest: true });
+
+  assert.ok(res.dex, 'the net dex reading exists');
+  assert.ok(res.dex.feeBps >= 40, `both pool fees plus a flash loan fee, got ${res.dex.feeBps}`);
+  assert.ok(res.dex.netMedian < 0, `9.23 bps gross minus fees must be negative, got ${res.dex.netMedian}`);
+  assert.match(res.dex.sentence, /DEX gap is closed/);
+  assert.match(res.dex.sentence, /negative after/);
+  const hyp = db.prepare("SELECT * FROM hypotheses WHERE id = 'h-gap-net'").get();
+  assert.equal(hyp.status, 'dead', 'the thread is closed in state');
+  const run = db.prepare("SELECT * FROM runs WHERE hypothesis_id = 'h-gap-net' ORDER BY id DESC LIMIT 1").get();
+  assert.equal(run.status, 'dead');
+  assert.match(run.detail_json, /gross is negative after/);
+
+  const html = fs.readFileSync(config.reportPath, 'utf8');
+  assert.match(html, /DEX gap is closed/);
+  assert.ok(!/median 9\.23 bps/.test(html), 'the gross number is never shown as the edge');
   closeDb(db);
+});
+
+test('stored gross samples are relabelled on open, never read as net', async () => {
+  const { db, config } = setup();
+  addSample(db, { hypothesisId: 'dex_gap', metric: 'spread_bps', value: 9.23, unit: 'bps', chain: 'base', block: 99001 });
+  db.prepare("DELETE FROM kv WHERE key = 'dex_relabelled'").run();
+  closeDb(db);
+  const again = openDb(config.dbPath);
+  const row = again.prepare("SELECT metric FROM samples WHERE hypothesis_id = 'dex_gap'").get();
+  assert.equal(row.metric, 'gross_spread_bps');
+  closeDb(again);
 });
