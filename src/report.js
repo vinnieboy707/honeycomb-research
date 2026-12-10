@@ -33,8 +33,11 @@ function headlineFor(ctx, { hyps, venues, best }) {
   const gapBps = gap?.lastRun?.value ?? null;
   const gapSamples = gap?.lastRun?.sample_count ?? 0;
   const minSamples = ctx.config.caps.minSamples;
+  const measured = venues.length > 0 && days >= 1;
   const parts = [
-    `Liquidations are dead for now: ${totalEvents} Aave, Morpho and Compound liquidations in ${days.toFixed(1)} days.`,
+    measured
+      ? `Liquidations are dead for now: ${totalEvents} Aave, Morpho and Compound liquidations in ${days.toFixed(1)} days.`
+      : 'Base liquidations: not measured yet, less than one day of blocks read so far.',
     gap
       ? `The WETH/USDC DEX gap is the only live thread: median ${gapBps === null ? 'n/a' : Number(gapBps).toFixed(2)} bps over ${gapSamples} of ${minSamples} samples.`
       : 'The DEX thread has no reading yet.',
@@ -42,7 +45,7 @@ function headlineFor(ctx, { hyps, venues, best }) {
       ? `Worth right now: $${worth.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per month.`
       : 'Worth right now: $0.00 per month, because no niche has cleared the floor.',
   ];
-  return { sentence: parts.join(' '), worthUsd: worth, deadEvents: totalEvents, days };
+  return { sentence: parts.join(' '), worthUsd: worth, deadEvents: totalEvents, days, measured };
 }
 
 export function collectState(ctx) {

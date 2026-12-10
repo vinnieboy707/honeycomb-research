@@ -23,6 +23,11 @@ function setup() {
   fs.mkdirSync(config.inboxDir, { recursive: true });
   const db = openDb(config.dbPath);
   seedBacklog(db);
+  // Seven days of Base already read: 43,200 blocks a day at 2 seconds a block.
+  for (const v of ['aave-v3', 'morpho-blue', 'compound-v3']) {
+    db.prepare('INSERT INTO kv (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
+      .run(`ingest:start:${v}`, String(100000 - 7 * 43200), '2026-01-01T00:00:00Z');
+  }
   const ctx = makeContext({ config, db, log: () => {} });
   ctx.head = 100000;
   ctx.baseFeeGwei = 0.005;
@@ -45,7 +50,7 @@ test('the page shows open, dead-with-numbers, and the niche dollars', () => {
   assert.match(html, /gas is not the blocker on Base/);
   assert.match(html, /\$1,072\/mo/);
   assert.match(html, /WETH\/USDC gap/);
-  assert.match(html, /Liquidations are dead for now: 0 Aave, Morpho and Compound liquidations in/);
+  assert.match(html, /Liquidations are dead for now: 0 Aave, Morpho and Compound liquidations in 7\.0 days/);
   assert.match(html, /Worth right now: \$1,072\.40 per month\./);
   assert.ok(html.indexOf('class="topline"') < html.indexOf('Current best niche'), 'the top line comes first');
 
