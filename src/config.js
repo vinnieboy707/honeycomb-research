@@ -1,0 +1,120 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function str(name, fallback) {
+  const v = process.env[name];
+  return v === undefined || v.trim() === '' ? fallback : v.trim();
+}
+
+function num(name, fallback) {
+  const v = str(name, null);
+  if (v === null) return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function bool(name, fallback) {
+  const v = str(name, null);
+  if (v === null) return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(v.toLowerCase());
+}
+
+function defaultInbox() {
+  const live = '/home/jeffrey/honeycomb/inbox';
+  try {
+    if (fs.existsSync('/home/jeffrey/honeycomb')) return live;
+  } catch {
+    /* fall through */
+  }
+  return path.join(root, 'inbox');
+}
+
+const dataDir = str('RESEARCH_DATA_DIR', path.join(root, 'data'));
+
+export const config = {
+  root,
+  dataDir,
+  inboxDir: str('HONEYCOMB_INBOX', defaultInbox()),
+  dbPath: str('RESEARCH_DB', path.join(dataDir, 'research.sqlite')),
+  reportPath: str('REPORT_HTML', path.join(root, 'report', 'index.html')),
+  reportJsonPath: str('REPORT_JSON', path.join(root, 'report', 'state.json')),
+  findingsDir: str('FINDINGS_DIR', path.join(root, 'findings')),
+  reportPort: num('REPORT_PORT', 8090),
+
+  // Schedule
+  intervalMs: num('CYCLE_INTERVAL_MINUTES', 15) * 60 * 1000,
+  cycleStartupDelayMs: num('CYCLE_STARTUP_DELAY_SECONDS', 5) * 1000,
+
+  // Free public RPC. No key, no account.
+  chains: {
+    base: {
+      key: 'base',
+      label: 'Base',
+      rpc: str('BASE_RPC_URL', 'https://base-rpc.publicnode.com'),
+      blockSeconds: 2,
+      enabled: true,
+    },
+    arbitrum: {
+      key: 'arbitrum',
+      label: 'Arbitrum One',
+      rpc: str('ARB_RPC_URL', 'https://arbitrum-one-rpc.publicnode.com'),
+      blockSeconds: 0.25,
+      enabled: bool('RESEARCH_L2_CHAINS', true),
+    },
+    optimism: {
+      key: 'optimism',
+      label: 'OP Mainnet',
+      rpc: str('OP_RPC_URL', 'https://optimism-rpc.publicnode.com'),
+      blockSeconds: 2,
+      enabled: bool('RESEARCH_L2_CHAINS', true),
+    },
+  },
+
+  // Hard limits
+  logWindowBlocks: 2000, // publicnode refuses eth_getLogs wider than this
+  backfillDays: num('BACKFILL_DAYS', 7),
+  rpcMaxCallsPerCycle: num('RPC_MAX_CALLS_PER_CYCLE', 150),
+  rpcTimeoutMs: num('RPC_TIMEOUT_MS', 15000),
+  rpcGapMs: num('RPC_GAP_MS', 60),
+  recentBlockWindow: num('RECENT_BLOCK_WINDOW', 8),
+
+  // Caps and floors. These decide whether a niche is real for him.
+  caps: {
+    positionUsd: num('CAP_POSITION_USD', 250),
+    gasUsdPerTx: num('CAP_GAS_USD_PER_TX', 0.25),
+    minNetProfitUsd: num('MIN_NET_PROFIT_USD', 0.5),
+    minSamples: num('MIN_SAMPLES', 30),
+    floorUsd: num('RESEARCH_FLOOR_USD', 5),
+    gasUnitsPerLiquidation: num('GAS_UNITS_PER_LIQUIDATION', 400000),
+  },
+
+  // Gas economics
+  liquidationBonusBps: num('LIQUIDATION_BONUS_BPS', 500), // Aave V3 Base typical 5%
+
+  // Alerts: free ntfy topic. No key, no account.
+  ntfyUrl: str('NTFY_URL', 'https://ntfy.sh'),
+  ntfyTopic: str('NTFY_TOPIC', 'chenzo-keeper-7f3a91bd'),
+  alertsEnabled: bool('RESEARCH_ALERTS', true),
+
+  // Docs
+  docMaxBytes: num('DOC_MAX_BYTES', 2000000),
+  docMaxClaims: num('DOC_MAX_CLAIMS', 20),
+  docMaxTextChars: num('DOC_MAX_TEXT_CHARS', 200000),
+
+  logLevel: str('LOG_LEVEL', 'info'),
+};
+
+export function ensureDirs(cfg = config) {
+  for (const p of [cfg.dataDir, path.dirname(cfg.dbPath), path.dirname(cfg.reportPath), cfg.findingsDir, cfg.inboxDir]) {
+    fs.mkdirSync(p, { recursive: true });
+  }
+}
+
+export function chainByKey(cfg, key) {
+  const c = cfg.chains[key];
+  if (!c) throw new Error(`unknown chain: ${key}`);
+  return c;
+}
