@@ -178,6 +178,12 @@ export class Rpc {
   async callContract(to, data) {
     return this.call('eth_call', [{ to, data }, 'latest'], { ttlMs: 5 * 60_000 });
   }
+
+  // Read a contract value at one exact block. Read-only, allowlisted.
+  async callContractAt(to, data, block) {
+    const tag = typeof block === 'number' ? toHex(block) : String(block ?? 'latest');
+    return this.call('eth_call', [{ to, data }, tag], { ttlMs: 0 });
+  }
 }
 
 export function makeRpc(ctx, chainKey) {

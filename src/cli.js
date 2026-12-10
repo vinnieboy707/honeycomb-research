@@ -9,6 +9,8 @@ import { closeDb, openDb, kvGet } from './db.js';
 import { defaultLog, makeContext, runCycle } from './cycle.js';
 import { rankedBacklog, seedBacklog, seedBaseline } from './backlog.js';
 import { ingestInbox } from './docs/inbox.js';
+import { ingestFactDocs, registrySummary, allFacts } from './facts.js';
+import { composePlans, rankedPlans, evaluatePlans, fundingAsk } from './plans.js';
 import { ingestAll, ingestBlockWindow, baseFeeGweiNow } from './ingest.js';
 import { renderText, writeReport, collectState } from './report.js';
 import { runDaemon } from './run.js';
@@ -17,10 +19,11 @@ const cmd = process.argv[2] ?? 'help';
 
 function banner(res) {
   if (!res) return;
-  console.log(`cycle ${res.cycleId}: head ${res.head}, base fee ${res.baseFeeGwei} gwei`);
-  console.log(`events +${res.eventsNew}, docs +${res.docsIngested} (${res.claimsAdded} claims), rpc calls ${res.rpcCalls}`);
-  if (res.hypothesis) console.log(`hypothesis ${res.hypothesis} -> ${res.status}: ${res.result?.notes ?? ''}`);
-  if (res.niche) console.log(`NICHE: ${res.niche.name} = $${res.niche.usdPerMonth}/month`);
+  console.log(`cycle ${res.cycleId}: head ${res.head}, base fee ${res.baseFeeGwei} gwei, rpc calls ${res.rpcCalls}`);
+  console.log(`events +${res.eventsNew}, docs +${res.docsIngested}, facts +${res.facts.facts}`);
+  console.log(`plans: ${res.plans.total} composed, ${res.plans.samples} samples taken, top ${res.plans.top ?? 'none'} (${res.plans.topStatus ?? 'n/a'})`);
+  if (res.dex?.sentence) console.log(res.dex.sentence);
+  if (res.fundingAsk) console.log(`FUNDING ASK: $${res.fundingAsk.usd} for ${res.fundingAsk.plan}`);
 }
 
 function withDb(fn) {
@@ -39,10 +42,16 @@ async function main() {
     withDb((db) => {
       const seeded = seedBacklog(db);
       seedBaseline(db);
-      const docs = ingestInbox(makeContext({ config, db }));
+      const ctx = makeContext({ config, db });
+      const docs = ingestInbox(ctx);
+      const factIngest = ingestFactDocs(ctx);
+      const composed = composePlans(ctx);
+      const summary = registrySummary(db);
       console.log(`initialised ${config.dbPath}`);
+      console.log(`facts: ${summary.facts} from ${summary.docs} documents (${factIngest.facts} new this run)`);
+      console.log(`plans composed: ${composed.length}, blocked: ${db.prepare("SELECT COUNT(*) AS n FROM plans WHERE status = 'blocked'").get().n}`);
       console.log(`backlog entries: ${seeded}, docs ingested: ${docs.ingested}, claims: ${docs.claimsAdded}`);
-      console.log(`inbox: ${config.inboxDir}`);
+      console.log(`reference docs: ${'docs/reference'}, inbox: ${config.inboxDir}`);
     });
     const report = withDb((db) => writeReport(makeContext({ config, db })));
     console.log(renderText(makeContext({ config, db: openDb(config.dbPath) }), report.state));
@@ -131,6 +140,36 @@ async function main() {
     return;
   }
 
+  if (cmd === 'facts') {
+    withDb((db) => {
+      const s = registrySummary(db);
+      console.log(`fact registry: ${s.facts} facts from ${s.docs} documents`);
+      for (const [k, n] of Object.entries(s.byKind)) console.log(`  ${k.padEnd(14)} ${n}`);
+      console.log('');
+      for (const f of allFacts(db)) {
+        console.log(`${f.kind.padEnd(13)} ${String(f.name).padEnd(16)} ${String(f.value).slice(0, 44).padEnd(46)} ${f.source_doc}`);
+      }
+    });
+    return;
+  }
+
+  if (cmd === 'plans') {
+    withDb((db) => {
+      evaluatePlans(makeContext({ config, db }));
+      const rows = rankedPlans(db);
+      console.log(`plans (${rows.length})`);
+      for (const p of rows) {
+        const net = Number.isFinite(p.net_per_trade_usd) ? `$${Number(p.net_per_trade_usd).toFixed(4)}/trade` : 'no net yet';
+        const mo = Number.isFinite(p.usd_per_month) ? `$${Number(p.usd_per_month).toFixed(2)}/mo` : '';
+        console.log(`  [${p.status}] ${p.id}`);
+        console.log(`      ${net} ${mo} n=${p.samples}${p.closed_reason ? ` — ${p.closed_reason}` : ''}${p.blocked_on ? ` — blocked on ${p.blocked_on}` : ''}`);
+      }
+      const ask = fundingAsk(db);
+      console.log(ask ? `FUNDING ASK: $${Number(ask.funding_ask_usd).toFixed(2)} for ${ask.id}` : 'FUNDING ASK: none yet');
+    });
+    return;
+  }
+
   if (cmd === 'backlog') {
     withDb((db) => {
       seedBacklog(db);
@@ -152,6 +191,8 @@ async function main() {
   node src/cli.js ingest    read chain data only
   node src/cli.js report    print the report summary, rewrite the page
   node src/cli.js serve     serve the report page on port ${config.reportPort}
+  node src/cli.js facts     print the fact registry
+  node src/cli.js plans     print the ranked plans and the funding ask
   node src/cli.js backlog   print the ranked backlog
 
 Everything is read-only: no transactions, no keys, no spend.`);

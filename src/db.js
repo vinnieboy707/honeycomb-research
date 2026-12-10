@@ -41,6 +41,15 @@ function migrate(db) {
   ensure('niches', {
     hypothesis_id: 'TEXT', test_key: 'TEXT', sampler_key: 'TEXT', thread: 'TEXT',
   });
+
+  // Defect fix: the DEX thread used to store a spread with no fees in it and
+  // call it "gap". Those rows are gross. Relabel them once; new rows are
+  // written as gross_spread_bps from the start.
+  const relabelled = db.prepare("SELECT value FROM kv WHERE key = 'dex_relabelled' AND value = '1'").get();
+  if (!relabelled) {
+    db.exec("UPDATE samples SET metric = 'gross_spread_bps' WHERE hypothesis_id = 'dex_gap' AND metric = 'spread_bps'");
+    db.prepare("INSERT INTO kv (key, value, updated_at) VALUES ('dex_relabelled', '1', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").run(nowIso());
+  }
 }
 
 export function nowIso(now = Date.now()) {
@@ -102,9 +111,9 @@ export function addSample(db, { hypothesisId, metric, value, unit = null, chain 
 
 export function samplesFor(db, hypothesisId, metric = null) {
   if (metric) {
-    return db.prepare('SELECT value, at, meta_json FROM samples WHERE hypothesis_id = ? AND metric = ? ORDER BY id').all(hypothesisId, metric);
+    return db.prepare('SELECT value, at, block, meta_json FROM samples WHERE hypothesis_id = ? AND metric = ? ORDER BY id').all(hypothesisId, metric);
   }
-  return db.prepare('SELECT metric, value, at, meta_json FROM samples WHERE hypothesis_id = ? ORDER BY id').all(hypothesisId);
+  return db.prepare('SELECT metric, value, at, block, meta_json FROM samples WHERE hypothesis_id = ? ORDER BY id').all(hypothesisId);
 }
 
 export function countSamples(db, hypothesisId, metric = null) {
