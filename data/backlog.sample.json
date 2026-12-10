@@ -1,0 +1,83 @@
+[
+  {
+    "id": "h-floor-volume",
+    "title": "Does a lower profit floor open real volume?",
+    "thread": "floor",
+    "test_key": "floor",
+    "priority": 10,
+    "source": "seed backlog · his question",
+    "note": "Measures the bonus paid per Aave V3 Base liquidation and compares it with the floor. Killed or confirmed by the p25 bonus in dollars."
+  },
+  {
+    "id": "h-winnable-base",
+    "title": "Is there a Base liquidation this contract could actually win after gas?",
+    "thread": "liquidation",
+    "test_key": "winnable_venue",
+    "priority": 20,
+    "source": "seed backlog · his question",
+    "note": "Median bonus per venue minus measured gas cost. One number per venue."
+  },
+  {
+    "id": "h-dex-gap-base",
+    "title": "Do Base DEX pools show a price gap for WETH/USDC?",
+    "thread": "dex",
+    "test_key": "dex_gap",
+    "priority": 30,
+    "source": "seed backlog · his question",
+    "note": "One spread sample per cycle from two Uniswap V3 pools. Needs 30 samples."
+  },
+  {
+    "id": "h-l2-gas",
+    "title": "Is gas cheaper on an L2 than the margin?",
+    "thread": "l2",
+    "test_key": "l2_gas",
+    "priority": 40,
+    "source": "seed backlog · his question",
+    "note": "Same gas units priced on Base, Arbitrum and OP from free publicnode reads."
+  },
+  {
+    "id": "h-sweep-rate",
+    "title": "Does the measured event rate explain 0 wins in 1,200 sweeps?",
+    "thread": "execution",
+    "test_key": "sweep_rate",
+    "priority": 50,
+    "source": "seed backlog · own hypothesis",
+    "note": "Winnable events per day versus sweeps per day. If events < sweeps, zero wins is arithmetic."
+  },
+  {
+    "id": "h-gas-stability",
+    "title": "Is Base gas stable enough to ignore?",
+    "thread": "gas",
+    "test_key": "gas_stability",
+    "priority": 60,
+    "source": "seed backlog · own hypothesis",
+    "note": "p95 base fee over stored blocks against a 0.05 gwei line."
+  },
+  {
+    "id": "h-gap-net",
+    "title": "Does the DEX gap survive fees and gas?",
+    "thread": "dex",
+    "test_key": "gap_net",
+    "priority": 70,
+    "source": "seed backlog · own hypothesis",
+    "note": "Median spread minus both pool fees and gas, at his position cap. This is the stopping-rule evaluator for the dex thread."
+  },
+  {
+    "id": "h-bonus-compare",
+    "title": "Which Base venue pays more per win, Morpho or Aave?",
+    "thread": "liquidation",
+    "test_key": "bonus_compare",
+    "priority": 80,
+    "source": "seed backlog · own hypothesis",
+    "note": "Median bonus in dollars from measured events on both venues."
+  },
+  {
+    "id": "h-compound-absorb",
+    "title": "Are Compound III events liquidations at all?",
+    "thread": "compound",
+    "test_key": "absorb_count",
+    "priority": 90,
+    "source": "seed backlog · own hypothesis",
+    "note": "Counts AbsorbDebt events and their bonus. Absorbs are bad-debt write-offs, not keeper profit."
+  }
+]
