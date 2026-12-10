@@ -1,13 +1,22 @@
-// The living report. One phone-sized HTML page rewritten at the end of every
-// cycle, plus a JSON copy for scripts and a narrow text summary for Termux.
+// The living report. One phone-sized page, rewritten at the end of every cycle.
+//
+// The page leads with what Chenzo asked for: the ranked plan table, the top
+// plan in one sentence, its net per trade and per month, and one funding ask.
+// Then what is blocked and which document would unblock it.
+//
+// Measurement rule: every number printed carries n, the window, the source and
+// a bound. A number without them is refused here instead of printed.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { nowIso, kvJson } from './db.js';
 import { baseFeeStats, venueStats } from './ingest.js';
 import { baseVenues } from './venues.js';
-import { gwei, pct, round, usd } from './stats.js';
+import { gwei, median, percentile, round, usd } from './stats.js';
 import { rankedBacklog } from './backlog.js';
+import { registrySummary, findFact } from './facts.js';
+import { rankedPlans, fundingAsk } from './plans.js';
+import { measured, show } from './measure.js';
 
 export function escapeHtml(v) {
   return String(v ?? '')
@@ -22,30 +31,63 @@ function lastRun(db, hypothesisId) {
   return db.prepare('SELECT * FROM runs WHERE hypothesis_id = ? ORDER BY id DESC LIMIT 1').get(hypothesisId) ?? null;
 }
 
-// One plain sentence at the top of the page: what is dead, what is live, and
-// what it is worth right now. Built from measured rows only.
-function headlineFor(ctx, { hyps, venues, best }) {
-  const byId = Object.fromEntries(hyps.map((h) => [h.id, h]));
-  const gap = byId['h-dex-gap-base'];
-  const days = venues.length ? Math.min(...venues.map((v) => v.stats.days || 0)) : 0;
-  const totalEvents = venues.reduce((a, v) => a + v.stats.events, 0);
-  const worth = best ? best.usd_per_month : 0;
-  const gapBps = gap?.lastRun?.value ?? null;
-  const gapSamples = gap?.lastRun?.sample_count ?? 0;
-  const minSamples = ctx.config.caps.minSamples;
-  const measured = venues.length > 0 && days >= 1;
-  const parts = [
-    measured
-      ? `Liquidations are dead for now: ${totalEvents} Aave, Morpho and Compound liquidations in ${days.toFixed(1)} days.`
-      : 'Base liquidations: not measured yet, less than one day of blocks read so far.',
-    gap
-      ? `The WETH/USDC DEX gap is the only live thread: median ${gapBps === null ? 'n/a' : Number(gapBps).toFixed(2)} bps over ${gapSamples} of ${minSamples} samples.`
-      : 'The DEX thread has no reading yet.',
-    worth > 0
-      ? `Worth right now: $${worth.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per month.`
-      : 'Worth right now: $0.00 per month, because no niche has cleared the floor.',
-  ];
-  return { sentence: parts.join(' '), worthUsd: worth, deadEvents: totalEvents, days, measured };
+// The DEX thread, corrected. The pools charge 5 bps and 30 bps, so a 9.23 bps
+// gross gap is negative after fees. Gross samples are stored as gross; the net
+// number here is the one that counts.
+export function dexThread(ctx) {
+  const rows = ctx.db.prepare("SELECT value, block FROM samples WHERE hypothesis_id = 'dex_gap' AND metric IN ('gross_spread_bps','spread_bps') ORDER BY id").all();
+  const feeA = Number(findFact(ctx.db, 'fee_bps', 'swap_fee_bps', { venue: 'uniswap-v3-500' })?.value ?? 5);
+  const feeB = Number(findFact(ctx.db, 'fee_bps', 'swap_fee_bps', { venue: 'uniswap-v3-3000' })?.value ?? 30);
+  const flashBps = Number(findFact(ctx.db, 'fee_bps', 'flash_fee_bps', { venue: 'aave-v3' })?.value ?? 5);
+  const feeBps = feeA + feeB + flashBps;
+  const ethUsd = kvJson(ctx.db, 'price:WETH', null)?.usd ?? null;
+  const lastCycle = ctx.db.prepare('SELECT base_fee_gwei FROM cycles ORDER BY id DESC LIMIT 1').get();
+  const feeGwei = Number.isFinite(ctx.baseFeeGwei) ? ctx.baseFeeGwei : (Number.isFinite(lastCycle?.base_fee_gwei) ? lastCycle.base_fee_gwei : null);
+  const gasUnits = Number(ctx.config.caps.gasUnitsPerRoundTrip ?? 300000);
+  const gasBps = Number.isFinite(feeGwei) && ethUsd
+    ? ((gasUnits * feeGwei * 1e-9 * ethUsd) / ctx.config.caps.tradeUsd) * 10000
+    : null;
+  if (rows.length === 0 || gasBps === null) {
+    return {
+      grossMedian: null, feeBps, gasBps, netMedian: null, n: rows.length,
+      refused: 'refused: net gap has no samples or no gas reading',
+      sentence: `The DEX gap thread has no net reading yet (${rows.length} gross samples, ${feeBps} bps of pool and flash loan fees).`,
+    };
+  }
+  const gross = rows.map((r) => r.value);
+  const nets = gross.map((g) => g - feeBps - gasBps);
+  const grossMedian = median(gross);
+  const netMedian = median(nets);
+  const blocks = `blocks ${rows[0].block}-${rows.at(-1).block}`;
+  const m = measured({
+    name: 'dex net gap',
+    value: round(netMedian, 4),
+    unit: 'bps',
+    n: rows.length,
+    window: blocks,
+    source: 'Base slot0 reads on Uniswap V3 0.05% and 0.30% WETH/USDC pools',
+    bound: `p10 ${round(percentile(nets, 10), 2)} .. p90 ${round(percentile(nets, 90), 2)} bps`,
+  });
+  const closed = netMedian <= 0;
+  const sentence = closed
+    ? `The DEX gap is closed: ${Number(grossMedian).toFixed(2)} bps gross between a 5 bps pool and a 30 bps pool is negative after ${feeA} bps entry pool, ${feeB} bps exit pool, ${flashBps} bps flash loan and ${gasBps.toFixed(2)} bps of gas, so the net is ${Number(netMedian).toFixed(2)} bps over ${rows.length} samples.`
+    : `The DEX gap survives fees: ${Number(grossMedian).toFixed(2)} bps gross - ${feeA} bps entry pool - ${feeB} bps exit pool - ${flashBps} bps flash loan - ${gasBps.toFixed(2)} bps gas = ${Number(netMedian).toFixed(2)} bps net over ${rows.length} samples.`;
+  return { grossMedian, feeBps, gasBps, netMedian, n: rows.length, closed, measured: m, sentence };
+}
+
+function planRow(ctx, plan) {
+  const stats = ctx.db.prepare('SELECT * FROM plan_samples WHERE plan_id = ? ORDER BY block').all(plan.id);
+  if (stats.length === 0) {
+    return { plan, stats: null, net: measured({ name: plan.id, value: null, n: 0, window: '', source: '', bound: '' }), perMonth: measured({ name: 'per month', value: null, n: 0, window: '', source: '', bound: '' }) };
+  }
+  const nets = stats.map((s) => s.net_usd);
+  const n = stats.length;
+  const window = `blocks ${stats[0].block}-${stats.at(-1).block}`;
+  const source = 'Base eth_call slot0+liquidity, Uniswap V3 swap maths';
+  const bound = `p10 ${round(percentile(nets, 10), 4)} .. p90 ${round(percentile(nets, 90), 4)} usd`;
+  const net = measured({ name: `${plan.id} net per trade`, value: plan.net_per_trade_usd, unit: 'usd', n, window, source, bound });
+  const perMonth = measured({ name: `${plan.id} per month`, value: plan.usd_per_month, unit: 'usd/month', n, window, source, bound: `${bound}; rate from win rate over n` });
+  return { plan, stats: { n, p10: percentile(nets, 10), median: median(nets), p90: percentile(nets, 90), window, bound, source }, net, perMonth };
 }
 
 export function collectState(ctx) {
@@ -65,20 +107,62 @@ export function collectState(ctx) {
     }
     return { ...h, lastRun: run, detail };
   });
-  const niches = db.prepare('SELECT * FROM niches ORDER BY usd_per_month DESC').all();
-  const findings = db.prepare('SELECT * FROM findings ORDER BY id DESC').all();
-  const cycles = db.prepare('SELECT * FROM cycles ORDER BY id DESC LIMIT 5').all();
-  const docs = db.prepare('SELECT * FROM docs ORDER BY ingested_at DESC LIMIT 8').all();
-  const docCount = db.prepare('SELECT COUNT(*) AS n FROM docs').get().n;
-  const claimCount = db.prepare("SELECT COUNT(*) AS n FROM hypotheses WHERE kind = 'claim'").get().n;
+  const plans = rankedPlans(db).map((p) => {
+    let config = {};
+    try {
+      config = JSON.parse(p.config_json);
+    } catch {
+      config = {};
+    }
+    return { ...p, config };
+  });
+  const planRows = plans.map((p) => planRow(ctx, p));
+  const top = plans.find((p) => p.status === 'surviving') ?? plans.find((p) => p.status === 'simulating') ?? plans[0] ?? null;
+  const ask = fundingAsk(db);
+  const factsSummary = registrySummary(db);
+  const dex = dexThread(ctx);
   const gasStats = ctx.head ? baseFeeStats(ctx, 28800) : { n: 0 };
   const venues = baseVenues.map((v) => ({ ...v, stats: venueStats(ctx, v.key) }));
   const baseline = kvJson(db, 'baseline', null);
   const ethPrice = kvJson(db, 'price:WETH', null)?.usd ?? null;
-  const alerts = db.prepare('SELECT * FROM alerts ORDER BY id DESC LIMIT 3').all();
-  const best = niches[0] ?? null;
-  const headline = headlineFor(ctx, { hyps: withRuns, venues, best });
-  return { hyps: withRuns, counts, niches, findings, cycles, docs, docCount, claimCount, gasStats, venues, baseline, alerts, best, ethPrice, headline, generatedAt: nowIso(ctx.now) };
+  const cycles = db.prepare('SELECT * FROM cycles ORDER BY id DESC LIMIT 5').all();
+  const blocked = plans.filter((p) => p.status === 'blocked');
+  const closed = plans.filter((p) => p.status === 'closed');
+
+  const state = {
+    hyps: withRuns, counts, plans, planRows, top, ask, factsSummary, dex, gasStats, venues, baseline, ethPrice,
+    cycles, blocked, closed, generatedAt: nowIso(ctx.now),
+  };
+  state.headline = headlineFor(ctx, state);
+  return state;
+}
+
+// One plain sentence for the top of the page.
+export function headlineFor(ctx, state) {
+  const { top, ask, dex } = state;
+  const parts = [];
+  if (top && top.status === 'surviving' && Number.isFinite(top.net_per_trade_usd)) {
+    parts.push(`Top plan: ${top.title}.`);
+    parts.push(`Net ${usd(top.net_per_trade_usd)} per trade after pool fees, flash loan fee, slippage and gas; ${usd(top.usd_per_month)} per month at ${usd(ctx.config.caps.tradeUsd)} a trade and ${usd(ctx.config.caps.dailyUsd)} a day, over ${top.samples} samples.`);
+    parts.push(ask ? `Funding ask: ${usd(ask.funding_ask_usd)}.` : 'No funding ask yet.');
+  } else if (top && top.status === 'simulating' && top.samples > 0) {
+    parts.push(`No plan survives yet. The best composed plan is ${top.title}: ${usd(top.net_per_trade_usd)} net per trade over ${top.samples} of ${ctx.config.caps.minSamples} samples.`);
+    parts.push('No funding ask until a plan is positive over 30 samples.');
+  } else if (top) {
+    parts.push(`No plan can run yet. ${top.title} is blocked.`);
+    parts.push('No funding ask.');
+  } else {
+    parts.push('No plan composed yet: the fact registry is empty.');
+    parts.push('No funding ask.');
+  }
+  if (dex?.sentence) parts.push(dex.sentence);
+  const funding = ask ? usd(ask.funding_ask_usd) : null;
+  return {
+    sentence: parts.join(' '),
+    topPlan: top?.id ?? null,
+    fundingAskUsd: funding ? ask.funding_ask_usd : null,
+    dexNetBps: dex?.netMedian ?? null,
+  };
 }
 
 export function writeReport(ctx) {
@@ -88,37 +172,48 @@ export function writeReport(ctx) {
   fs.mkdirSync(path.dirname(htmlPath), { recursive: true });
   fs.mkdirSync(path.dirname(jsonPath), { recursive: true });
   fs.writeFileSync(htmlPath, renderHtml(ctx, state));
+  const topPlan = state.top;
   fs.writeFileSync(jsonPath, JSON.stringify({
     generated_at: state.generatedAt,
     head: ctx.head,
     base_fee_gwei: ctx.baseFeeGwei,
-    counts: state.counts,
     headline: state.headline,
-    best_niche: state.best,
-    niches: state.niches,
-    hypotheses: state.hyps.map((h) => ({
-      id: h.id, title: h.title, thread: h.thread, status: h.status, priority: h.priority, source: h.source,
-      metric: h.lastRun?.metric ?? null, value: h.lastRun?.value ?? null, unit: h.lastRun?.unit ?? null,
-      samples: h.lastRun?.sample_count ?? 0, notes: h.detail?.notes ?? null,
+    funding_ask: state.ask,
+    top_plan: topPlan,
+    plans: state.planRows.map((r) => ({
+      id: r.plan.id, title: r.plan.title, status: r.plan.status, verdict: r.plan.verdict,
+      net_per_trade_usd: r.plan.net_per_trade_usd, usd_per_month: r.plan.usd_per_month,
+      samples: r.plan.samples, blocked_on: r.plan.blocked_on, blocked_doc: r.plan.blocked_doc,
+      closed_reason: r.plan.closed_reason,
+      measured: { n: r.stats?.n ?? 0, window: r.stats?.window ?? null, source: r.stats?.source ?? null, bound: r.stats?.bound ?? null },
     })),
-    venues: state.venues.map((v) => ({ key: v.key, events: v.stats.events, priced: v.stats.pricedEvents, per_week: v.stats.eventsPerWeek, median_bonus_usd: v.stats.medianBonusUsd })),
+    facts: state.factsSummary,
+    dex: state.dex,
+    counts: state.counts,
   }, null, 2));
   return { htmlPath, jsonPath, state };
 }
 
 export function renderHtml(ctx, state) {
-  const dead = state.hyps.filter((h) => h.status === 'dead');
-  const open = state.hyps.filter((h) => h.status === 'open' || h.status === 'collecting' || h.status === 'blocked');
-  const confirmed = state.hyps.filter((h) => h.status === 'confirmed' || h.status === 'found' || h.status === 'monitoring');
-  const best = state.best;
-  const lastCycle = state.cycles[0];
+  const headline = state.headline ?? headlineFor(ctx, state);
+  const money = (n) => (Number.isFinite(n) ? usd(n) : 'refused');
+  const planTable = state.planRows.map((r) => {
+    const p = r.plan;
+    const verdict = p.status === 'closed' ? `closed: ${escapeHtml(p.closed_reason ?? 'loses')}` : escapeHtml(p.verdict ?? p.status);
+    return `<tr>
+      <td><b>${escapeHtml(p.title)}</b><div class="sub">${escapeHtml(p.id)}</div></td>
+      <td>${verdict}</td>
+      <td>${escapeHtml(show(r.net, (v) => money(v)))}</td>
+      <td>${escapeHtml(show(r.perMonth, (v) => `${money(v)}/mo`))}</td>
+    </tr>`;
+  }).join('');
 
-  const row = (h) => `<li class="h ${escapeHtml(h.status)}">
-      <div class="t">${escapeHtml(h.title)}</div>
-      <div class="m">${escapeHtml(h.status)}${h.lastRun?.value !== null && h.lastRun?.value !== undefined ? ` · <b>${escapeHtml(h.lastRun.metric)} = ${escapeHtml(h.lastRun.value)} ${escapeHtml(h.lastRun.unit ?? '')}</b> · ${escapeHtml(h.lastRun.sample_count)} samples` : ''}</div>
-      ${h.detail?.notes ? `<div class="n">${escapeHtml(h.detail.notes)}</div>` : ''}
-      ${h.source && h.kind === 'claim' ? `<div class="s">from ${escapeHtml(h.source)} · text treated as data</div>` : ''}
-    </li>`;
+  const blockedList = state.blocked.map((p) => `<li class="h blocked"><div class="t">${escapeHtml(p.title)}</div>
+      <div class="m">blocked on: ${escapeHtml(p.blocked_on ?? 'unknown fact')}</div>
+      <div class="s">unblocks with: ${escapeHtml(p.blocked_doc ?? 'a new reference document')}</div></li>`).join('');
+
+  const factRows = Object.entries(state.factsSummary.byKind)
+    .map(([k, n]) => `<tr><td>${escapeHtml(k)}</td><td>${n}</td></tr>`).join('');
 
   return `<!doctype html>
 <html lang="en"><head>
@@ -128,61 +223,64 @@ export function renderHtml(ctx, state) {
 <style>
 :root { color-scheme: light dark; }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 14px 14px 40px; font: 16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #111418; color: #e9edf2; max-width: 720px; }
+body { margin: 0; padding: 14px 14px 40px; font: 16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #111418; color: #e9edf2; max-width: 760px; }
 h1 { font-size: 21px; margin: 0 0 2px; }
 h2 { font-size: 15px; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .06em; color: #8b97a6; }
-.sub { color: #8b97a6; font-size: 13px; }
-.best { border: 1px solid #2b3a2c; background: #16241a; border-radius: 12px; padding: 14px; margin-top: 12px; }
-.best .big { font-size: 30px; font-weight: 700; color: #63d27d; margin: 4px 0; }
-.none { border: 1px solid #3a2b2b; background: #241616; border-radius: 12px; padding: 14px; margin-top: 12px; }
+.sub { color: #8b97a6; font-size: 12px; }
 .topline { border: 1px solid #3a4553; background: #1b2129; border-left: 5px solid #63d27d; border-radius: 10px; padding: 14px; margin-top: 14px; font-size: 17px; line-height: 1.5; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-.card { background: #1a1f26; border-radius: 10px; padding: 10px 12px; }
-.card b { display: block; font-size: 20px; }
-.card span { color: #8b97a6; font-size: 12px; }
+.ask { border: 1px solid #2b3a2c; background: #16241a; border-radius: 12px; padding: 14px; margin-top: 12px; }
+.ask .big { font-size: 30px; font-weight: 700; color: #63d27d; margin: 4px 0; }
+.warn { border: 1px solid #3a2b2b; background: #241616; border-radius: 12px; padding: 12px; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #232a33; vertical-align: top; }
+th { color: #8b97a6; font-weight: 500; font-size: 12px; }
 ul { list-style: none; padding: 0; margin: 0; }
 .h { background: #1a1f26; border-left: 4px solid #4a5568; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
-.h.dead { border-left-color: #d2695f; }
+.h.dead, .h.blocked { border-left-color: #d2695f; }
 .h.confirmed, .h.found, .h.monitoring { border-left-color: #63d27d; }
 .h.collecting { border-left-color: #d8b45c; }
-.h.blocked { border-left-color: #8b97a6; }
 .h .t { font-weight: 600; }
 .h .m { font-size: 13px; color: #9aa6b5; margin-top: 3px; }
-.h .n { font-size: 13px; color: #c8d2de; margin-top: 6px; }
-.h .s { font-size: 12px; color: #8b97a6; margin-top: 6px; font-style: italic; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-td, th { text-align: left; padding: 5px 4px; border-bottom: 1px solid #232a33; }
-th { color: #8b97a6; font-weight: 500; font-size: 12px; }
+.h .s { font-size: 12px; color: #8b97a6; margin-top: 4px; }
 .foot { margin-top: 26px; font-size: 12px; color: #8b97a6; }
 </style></head><body>
 <h1>Honeycomb research</h1>
-<div class="sub">Updated ${escapeHtml(state.generatedAt)} · block ${escapeHtml(ctx.head ?? 'n/a')} · Base fee ${escapeHtml(gwei(ctx.baseFeeGwei))} · read-only</div>
+<div class="sub">Updated ${escapeHtml(state.generatedAt)} · block ${escapeHtml(ctx.head ?? 'n/a')} · base fee ${escapeHtml(gwei(ctx.baseFeeGwei))} · read-only</div>
 
-<div class="topline">${escapeHtml(state.headline.sentence)}</div>
+<div class="topline">${escapeHtml(headline.sentence)}</div>
 
-${best ? `<div class="best">
-  <div class="sub">Current best niche (passed the floor)</div>
-  <div class="big">${escapeHtml(usd(best.usd_per_month))}/mo</div>
-  <div>${escapeHtml(best.name)}</div>
-  <div class="sub">$${Number(best.net_per_op_usd ?? 0).toFixed(4)} net per op · ${escapeHtml(best.samples)} samples</div>
-</div>` : `<div class="none">
-  <b>No niche yet.</b> Nothing has cleared the floor: positive net after gas, 30+ samples, size on the caps. The loop keeps testing.
-</div>`}
+${state.ask ? `<div class="ask">
+  <div class="sub">Funding ask (one plan, positive over 30+ samples)</div>
+  <div class="big">${escapeHtml(usd(state.ask.funding_ask_usd))}</div>
+  <div>${escapeHtml(state.ask.title)}</div>
+  <div class="sub">${escapeHtml(usd(state.ask.net_per_trade_usd))} net per trade · ${escapeHtml(usd(state.ask.usd_per_month))}/month at ${escapeHtml(usd(ctx.config.caps.tradeUsd))} a trade · ${escapeHtml(state.ask.samples)} samples</div>
+</div>` : `<div class="warn"><b>No funding ask.</b> No plan has a positive net over ${escapeHtml(ctx.config.caps.minSamples)} samples yet.</div>`}
 
-<div class="grid">
-  <div class="card"><b>${state.counts.open ?? 0}</b><span>hypotheses open</span></div>
-  <div class="card"><b>${state.counts.dead ?? 0}</b><span>dead, number recorded</span></div>
-  <div class="card"><b>${state.counts.confirmed ?? 0}</b><span>confirmed</span></div>
-  <div class="card"><b>${state.docCount}</b><span>docs read · ${state.claimCount} claims</span></div>
+<h2>Ranked plans (${state.plans.length})</h2>
+<table>
+<tr><th>Plan</th><th>Verdict</th><th>Net per trade</th><th>Per month</th></tr>
+${planTable || '<tr><td colspan="4">none composed yet</td></tr>'}
+</table>
+
+<h2>Blocked (${state.blocked.length})</h2>
+<ul>${blockedList || '<li class="h"><div class="t">nothing blocked</div></li>'}</ul>
+
+<h2>Closed plans (${state.closed.length})</h2>
+<ul>${state.closed.map((p) => `<li class="h dead"><div class="t">${escapeHtml(p.title)}</div><div class="m">${escapeHtml(p.closed_reason ?? p.verdict_number ?? 'loses after fees')}</div></li>`).join('') || '<li class="h"><div class="t">none closed yet</div></li>'}</ul>
+
+<h2>DEX thread</h2>
+<div class="h ${state.dex.closed ? 'dead' : 'confirmed'}">
+  <div class="t">${state.dex.closed ? 'Closed' : 'Open'}</div>
+  <div class="m">${escapeHtml(state.dex.sentence)}</div>
+  <div class="s">${state.dex.measured ? escapeHtml(show(state.dex.measured, (v) => `${Number(v).toFixed(2)} bps net`)) : escapeHtml(state.dex.refused ?? 'no reading')}</div>
 </div>
 
-<h2>Open (${open.length})</h2>
-<ul>${open.map(row).join('') || '<li class="h">none — backlog finished</li>'}</ul>
-
-<h2>Dead, with the number that killed it (${dead.length})</h2>
-<ul>${dead.map(row).join('') || '<li class="h">none yet</li>'}</ul>
-
-${confirmed.length ? `<h2>Confirmed (${confirmed.length})</h2><ul>${confirmed.map(row).join('')}</ul>` : ''}
+<h2>Fact registry</h2>
+<div class="sub">${escapeHtml(state.factsSummary.facts)} facts from ${escapeHtml(state.factsSummary.docs)} documents. A capability that is not here cannot appear in a plan.</div>
+<table>
+<tr><th>Kind</th><th>Facts</th></tr>
+${factRows || '<tr><td colspan="2">empty</td></tr>'}
+</table>
 
 <h2>Venues measured on Base</h2>
 <table>
@@ -190,33 +288,18 @@ ${confirmed.length ? `<h2>Confirmed (${confirmed.length})</h2><ul>${confirmed.ma
 ${state.venues.map((v) => `<tr><td>${escapeHtml(v.label)}</td><td>${v.stats.events}</td><td>${v.stats.pricedEvents}</td><td>${escapeHtml(usd(v.stats.medianBonusUsd))}</td><td>${v.stats.eventsPerWeek === null ? 'n/a' : v.stats.eventsPerWeek.toFixed(1)}</td></tr>`).join('')}
 </table>
 
-<h2>Gas</h2>
+<h2>Threads (hypotheses)</h2>
 <table>
-<tr><td>Base fee now</td><td>${escapeHtml(gwei(ctx.baseFeeGwei))}</td></tr>
-<tr><td>p95 (last ${state.gasStats.n} block samples)</td><td>${escapeHtml(gwei(state.gasStats.p95))}</td></tr>
-<tr><td>Cost of a ${escapeHtml(ctx.config.caps.gasUnitsPerLiquidation)} gas liquidation</td><td>${ctx.baseFeeGwei && state.ethPrice ? escapeHtml(usd(ctx.config.caps.gasUnitsPerLiquidation * ctx.baseFeeGwei * 1e-9 * state.ethPrice)) : 'n/a'}</td></tr>
-<tr><td>ETH price used</td><td>${escapeHtml(state.ethPrice ? usd(state.ethPrice) : 'n/a')}</td></tr>
+${state.hyps.slice(0, 12).map((h) => `<tr><td>${escapeHtml(h.title)}</td><td>${escapeHtml(h.status)}</td><td>${h.lastRun?.metric ? escapeHtml(`${h.lastRun.metric} = ${h.lastRun.value} ${h.lastRun.unit ?? ''}`) : 'n/a'}</td></tr>`).join('')}
 </table>
 
-${state.baseline ? `<h2>His measured baseline (starting point)</h2>
+${state.baseline ? `<h2>His measured baseline</h2>
 <table>
 <tr><td>Aave liquidations / 7 days</td><td>${escapeHtml(state.baseline.aave_liquidations_7d)}</td></tr>
 <tr><td>Morpho liquidations / 7 days</td><td>${escapeHtml(state.baseline.morpho_liquidations_7d)}</td></tr>
 <tr><td>Compound events / 7 days</td><td>${escapeHtml(state.baseline.compound_events_7d)} (${escapeHtml(state.baseline.compound_liquidations_7d)} liquidations)</td></tr>
 <tr><td>Keeper sweeps</td><td>${escapeHtml(state.baseline.sweeps)} sweeps, ${escapeHtml(state.baseline.wins)} wins</td></tr>
-<tr><td>Gas base fee</td><td>${escapeHtml(gwei(state.baseline.gas_base_fee_gwei))}</td></tr>
 </table>` : ''}
-
-${state.cycles.length ? `<h2>Last cycles</h2>
-<table>
-<tr><th>At</th><th>Hypothesis</th><th>Verdict</th><th>RPC</th></tr>
-${state.cycles.map((c) => `<tr><td>${escapeHtml(String(c.started_at).slice(5, 16).replace('T', ' '))}</td><td>${escapeHtml(c.hypothesis_id ?? 'n/a')}</td><td>${escapeHtml(c.error ? `error: ${c.error}` : c.verdict ?? 'n/a')}</td><td>${escapeHtml(c.rpc_calls ?? 0)}</td></tr>`).join('')}
-</table>` : ''}
-
-${state.docs.length ? `<h2>Docs read</h2>
-<table>${state.docs.map((d) => `<tr><td>${escapeHtml(d.name)}</td><td>${escapeHtml(d.claims_found)} claims</td><td>${escapeHtml(d.note ?? '')}</td></tr>`).join('')}</table>` : ''}
-
-${state.findings.length ? `<h2>Findings</h2><ul>${state.findings.map((f) => `<li class="h found"><div class="t">${escapeHtml(f.title)}</div><div class="m">${escapeHtml(usd(f.usd_per_month))}/mo · ${escapeHtml(f.samples)} samples · ${escapeHtml(f.path ?? '')}</div></li>`).join('')}</ul>` : ''}
 
 <div class="foot">Research only. This process reads public data and never sends a transaction. Report file: ${escapeHtml(ctx.config.reportPath)}</div>
 </body></html>`;
@@ -224,45 +307,32 @@ ${state.findings.length ? `<h2>Findings</h2><ul>${state.findings.map((f) => `<li
 
 // Narrow text summary for a phone terminal.
 export function renderText(ctx, state) {
-  const lines = [];
-  const best = state.best;
-  lines.push('');
+  const lines = [''];
   lines.push('HONEYCOMB RESEARCH');
   lines.push(`updated ${state.generatedAt.slice(0, 16).replace('T', ' ')}  block ${ctx.head ?? '?'}  fee ${gwei(ctx.baseFeeGwei)}`);
   lines.push('');
-  lines.push(best ? `BEST NICHE: ${best.name}` : 'BEST NICHE: none yet (nothing cleared the floor)');
-  if (best) {
-    lines.push(`  $${Number(best.net_per_op_usd ?? 0).toFixed(4)}/op  ${best.samples} samples  = ${usd(best.usd_per_month)}/month at $${best.positionUsd ?? ctx.config.caps.positionUsd}`);
-  }
-  lines.push('');
   lines.push('TOP LINE');
-  for (let i = 0; i < state.headline.sentence.length; i += 96) lines.push(`  ${state.headline.sentence.slice(i, i + 96)}`);
+  const sentence = state.headline?.sentence ?? '';
+  for (let i = 0; i < sentence.length; i += 84) lines.push(`  ${sentence.slice(i, i + 84)}`);
   lines.push('');
-  lines.push(`open ${state.counts.open ?? 0}  collecting ${state.counts.collecting ?? 0}  dead ${state.counts.dead ?? 0}  confirmed ${state.counts.confirmed ?? 0}`);
+  lines.push(`FACTS ${state.factsSummary.facts} from ${state.factsSummary.docs} docs`);
   lines.push('');
-  const open = state.hyps.filter((h) => ['open', 'collecting', 'blocked'].includes(h.status));
-  if (open.length) {
-    lines.push('OPEN');
-    for (const h of open.slice(0, 8)) {
-      lines.push(`  [${h.status}] ${h.title.slice(0, 62)}`);
-      if (h.lastRun?.metric) lines.push(`      ${h.lastRun.metric} = ${h.lastRun.value} ${h.lastRun.unit ?? ''} (${h.lastRun.sample_count} samples)`);
-    }
-    lines.push('');
+  lines.push('PLANS');
+  for (const r of state.planRows.slice(0, 10)) {
+    const p = r.plan;
+    const net = r.stats ? usd(r.stats.median) : 'no samples';
+    const perMo = p.status === 'surviving' ? `${usd(p.usd_per_month)}/mo` : '';
+    lines.push(`  [${p.status}] ${p.title.slice(0, 60)}`);
+    lines.push(`      net/trade ${net}  ${perMo}  n=${p.samples}`);
+    if (p.status === 'closed' && p.closed_reason) lines.push(`      ${p.closed_reason.slice(0, 120)}`);
+    if (p.status === 'blocked') lines.push(`      blocked on ${String(p.blocked_on ?? '').slice(0, 100)}`);
   }
-  const dead = state.hyps.filter((h) => h.status === 'dead');
-  if (dead.length) {
-    lines.push('DEAD');
-    for (const h of dead.slice(0, 10)) {
-      lines.push(`  ${h.title.slice(0, 66)}`);
-      if (h.lastRun?.metric) lines.push(`      killed by ${h.lastRun.metric} = ${h.lastRun.value} ${h.lastRun.unit ?? ''} (${h.lastRun.sample_count} samples)`);
-      if (h.detail?.notes) lines.push(`      ${String(h.detail.notes).slice(0, 150)}`);
-    }
-    lines.push('');
-  }
-  lines.push('VENUES (Base)');
-  for (const v of state.venues) {
-    lines.push(`  ${v.key.padEnd(13)} ${String(v.stats.events).padStart(4)} events  median bonus ${usd(v.stats.medianBonusUsd)}  ${v.stats.eventsPerWeek === null ? '' : `${v.stats.eventsPerWeek.toFixed(1)}/wk`}`);
-  }
+  lines.push('');
+  const ask = state.ask;
+  lines.push(ask ? `FUNDING ASK: ${usd(ask.funding_ask_usd)} for ${ask.title.slice(0, 50)}` : 'FUNDING ASK: none yet');
+  lines.push('');
+  lines.push('DEX');
+  for (let i = 0; i < state.dex.sentence.length; i += 84) lines.push(`  ${state.dex.sentence.slice(i, i + 84)}`);
   lines.push('');
   lines.push(`page: ${ctx.config.reportPath}`);
   lines.push(`phone: node src/cli.js serve  (port ${ctx.config.reportPort})`);
