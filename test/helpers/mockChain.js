@@ -8,6 +8,7 @@ export const SEL = {
   getPool: selector('getPool(address,address,uint24)'),
   slot0: selector('slot0()'),
   token0: selector('token0()'),
+  liquidity: selector('liquidity()'),
   gasPrice: selector('gasPrice()'),
 };
 
@@ -100,6 +101,7 @@ export function mockFetch({
         }
         if (sel === SEL.getPool) return respond(body.id, `0x${addrWord('0xd0b53D9277642d899DF5C87A3966A349A798F224')}`);
         if (sel === SEL.token0) return respond(body.id, `0x${addrWord('0x4200000000000000000000000000000000000006')}`);
+        if (sel === SEL.liquidity) return respond(body.id, `0x${(10n ** 24n).toString(16).padStart(64, '0')}`);
         if (sel === SEL.slot0) return respond(body.id, `0x${sqrtPriceX96(ethPriceUsd * 1e6 / 1e18).toString(16).padStart(64, '0')}${'0'.repeat(192)}`);
         return fail(body.id, 'execution reverted');
       }
