@@ -84,6 +84,9 @@ export const config = {
   // Caps and floors. These decide whether a niche is real for him.
   caps: {
     positionUsd: num('CAP_POSITION_USD', 250),
+    tradeUsd: num('CAP_TRADE_USD', 2500),
+    dailyUsd: num('CAP_DAILY_USD', 10000),
+    gasUnitsPerRoundTrip: num('GAS_UNITS_PER_ROUND_TRIP', 300000),
     gasUsdPerTx: num('CAP_GAS_USD_PER_TX', 0.25),
     minNetProfitUsd: num('MIN_NET_PROFIT_USD', 0.5),
     minSamples: num('MIN_SAMPLES', 30),
