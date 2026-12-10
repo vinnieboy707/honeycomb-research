@@ -40,8 +40,9 @@ export async function runDaemon(config) {
     kvSet(db, 'last_cycle_at', nowIso());
     try {
       const res = await runCycle(ctx);
-      defaultLog('info', `cycle ${res.cycleId} done: head ${res.head} events +${res.eventsNew} docs +${res.docsIngested} verdict ${res.hypothesis ?? 'none'}=${res.status ?? 'n/a'} rpc ${res.rpcCalls}`);
-      if (res.niche) defaultLog('info', `niche recorded: ${res.niche.name} = $${res.niche.usdPerMonth}/month`);
+      defaultLog('info', `cycle ${res.cycleId} done: head ${res.head} events +${res.eventsNew} docs +${res.docsIngested} facts +${res.facts.facts} plans ${res.plans.total} samples +${res.plans.samples} rpc ${res.rpcCalls}`);
+      if (res.dex?.sentence) defaultLog('info', res.dex.sentence);
+      if (res.fundingAsk) defaultLog('info', `funding ask: $${res.fundingAsk.usd} for ${res.fundingAsk.plan}`);
     } catch (err) {
       defaultLog('error', `cycle failed: ${err.message}`);
       await sleepInChunks(60_000, () => stopping);

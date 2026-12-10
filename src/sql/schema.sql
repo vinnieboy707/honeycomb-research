@@ -140,6 +140,66 @@ CREATE TABLE IF NOT EXISTS niches (
   last_checked  TEXT
 );
 
+-- Fact registry: every usable fact, with the document and the exact quote.
+CREATE TABLE IF NOT EXISTS facts (
+  id           TEXT PRIMARY KEY,
+  kind         TEXT NOT NULL,   -- chain_id | address | function | fee_bps | decimals | auth | cooldown | borrow_limit | oracle
+  chain        TEXT,
+  venue        TEXT,
+  name         TEXT NOT NULL,
+  value        TEXT NOT NULL,
+  unit         TEXT,
+  source_doc   TEXT NOT NULL,
+  source_quote TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  UNIQUE (kind, chain, venue, name, value)
+);
+CREATE INDEX IF NOT EXISTS facts_kind ON facts (kind, name);
+
+-- Composed plans: provider + entry + route + exit + repay, with a config
+-- where every value points at its registry fact.
+CREATE TABLE IF NOT EXISTS plans (
+  id             TEXT PRIMARY KEY,
+  title          TEXT NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'composing', -- blocked | simulating | surviving | closed
+  provider       TEXT,
+  entry_venue    TEXT,
+  route          TEXT,
+  exit_venue     TEXT,
+  repay          TEXT,
+  config_json    TEXT NOT NULL,
+  blocked_on     TEXT,
+  blocked_doc    TEXT,
+  samples        INTEGER NOT NULL DEFAULT 0,
+  p10_usd        REAL,
+  median_usd     REAL,
+  p90_usd        REAL,
+  usd_per_month  REAL,
+  net_per_trade_usd REAL,
+  verdict        TEXT,
+  verdict_number TEXT,
+  closed_reason  TEXT,
+  funding_ask_usd REAL,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL
+);
+
+-- One row per simulated plan per block: gross, net, gas, flash fee, slippage.
+CREATE TABLE IF NOT EXISTS plan_samples (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  plan_id        TEXT NOT NULL,
+  block          INTEGER NOT NULL,
+  at             TEXT NOT NULL,
+  gross_bps      REAL NOT NULL,
+  net_bps        REAL NOT NULL,
+  net_usd        REAL NOT NULL,
+  gas_usd        REAL,
+  flash_fee_usd  REAL,
+  slippage_bps   REAL,
+  meta_json      TEXT,
+  UNIQUE (plan_id, block)
+);
+
 -- Alerts we sent (or failed to send).
 CREATE TABLE IF NOT EXISTS alerts (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
