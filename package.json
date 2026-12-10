@@ -15,6 +15,9 @@
     "backlog": "node src/cli.js backlog",
     "report": "node src/cli.js report",
     "report:serve": "node src/cli.js serve",
-    "test": "node --test test/*.test.js"
+    "test": "node scripts/test-run.js",
+    "check:stats": "node scripts/check-stats.js",
+    "check": "npm test && npm run check:stats",
+    "stats": "node src/cli.js stats"
   }
 }
