@@ -17,6 +17,7 @@ import { rankedBacklog } from './backlog.js';
 import { registrySummary, findFact } from './facts.js';
 import { rankedPlans, fundingAsk } from './plans.js';
 import { measured, show } from './measure.js';
+import { recordStats } from './statsnap.js';
 
 export function escapeHtml(v) {
   return String(v ?? '')
@@ -174,6 +175,13 @@ export function headlineFor(ctx, state) {
 
 export function writeReport(ctx) {
   const state = collectState(ctx);
+  // One history row per report, plus the committed snapshot. Kept as history,
+  // never overwritten, so the change since the previous reading is always shown.
+  const recorded = recordStats(ctx, state);
+  state.snapshot = recorded.snapshot;
+  state.since = recorded.since;
+  state.sinceAt = recorded.previous?.taken_at ?? null;
+  state.snapshotFile = recorded.file;
   const htmlPath = ctx.config.reportPath;
   const jsonPath = ctx.config.reportJsonPath;
   fs.mkdirSync(path.dirname(htmlPath), { recursive: true });
@@ -197,6 +205,9 @@ export function writeReport(ctx) {
     facts: state.factsSummary,
     dex: state.dex,
     counts: state.counts,
+    stats: state.snapshot,
+    since: state.since,
+    since_at: state.sinceAt,
   }, null, 2));
   return { htmlPath, jsonPath, state };
 }
@@ -269,6 +280,13 @@ ${state.ask ? `<div class="ask">
 ${planTable || '<tr><td colspan="4">none composed yet</td></tr>'}
 </table>
 
+<h2>Since the last reading</h2>
+<div class="sub">Current value, then the change since the reading of ${escapeHtml(state.sinceAt ?? 'no earlier reading')}.</div>
+<table>
+<tr><th>Figure</th><th>Now</th><th>Change</th></tr>
+${(state.since ?? []).map((r) => `<tr><td>${escapeHtml(r.label)}</td><td>${escapeHtml(r.now)}</td><td>${escapeHtml(r.change)}</td></tr>`).join('') || '<tr><td colspan="3">first reading, nothing to compare</td></tr>'}
+</table>
+
 <h2>Blocked (${state.blocked.length})</h2>
 <ul>${blockedList || '<li class="h"><div class="t">nothing blocked</div></li>'}</ul>
 
@@ -335,6 +353,11 @@ export function renderText(ctx, state) {
     if (p.status === 'blocked') lines.push(`      blocked on ${String(p.blocked_on ?? '').slice(0, 100)}`);
   }
   lines.push('');
+  if (state.since?.length) {
+    lines.push(`SINCE THE LAST READING (${String(state.sinceAt ?? '').slice(0, 16).replace('T', ' ')})`);
+    for (const r of state.since.slice(0, 12)) lines.push(`  ${r.label}: ${r.now} (change ${r.change})`);
+    lines.push('');
+  }
   const ask = state.ask;
   lines.push(ask ? `FUNDING ASK: ${usd(ask.funding_ask_usd)} for ${ask.title.slice(0, 50)}` : 'FUNDING ASK: none yet');
   lines.push('');
