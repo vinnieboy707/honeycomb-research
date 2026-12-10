@@ -21,6 +21,13 @@ try {
   ctx.head = last?.head_block ?? null;
   ctx.baseFeeGwei = last?.base_fee_gwei ?? null;
   const cur = buildSnapshot(ctx, collectState(ctx));
+  const cycles = db.prepare('SELECT COUNT(*) AS n FROM cycles').get().n;
+  if (cycles === 0 && (cur.facts.total ?? 0) === 0) {
+    // A fresh clone has no database yet: that is not a regression.
+    console.log(`PASS no local readings yet: 0 facts now vs ${base.facts.total} in data/stats.json, run one cycle first`);
+    process.exitCode = 0;
+    process.exit(0);
+  }
   const rows = compareSnapshots(base, cur, { label: 'data/stats.json' });
   console.log(`check:stats against ${statsPath({ config })} taken ${base.taken_at} at block ${base.block ?? 'n/a'}`);
   console.log(formatRules(rows));

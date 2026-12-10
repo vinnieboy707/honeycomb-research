@@ -1,0 +1,185 @@
+{
+  "taken_at": "2026-12-10T04:25:39.120Z",
+  "block": 68425590,
+  "facts": {
+    "total": 39,
+    "documents": 8,
+    "by_document": {
+      "aave-v3-base.md": 7,
+      "balancer-v2-base.md": 5,
+      "compound-v3-base.md": 5,
+      "morpho-blue-base.md": 4,
+      "sample-notes.md": 1,
+      "uniswap-v3-base.md": 5,
+      "uniswap-v3-weth-usdc-3000.md": 6,
+      "uniswap-v3-weth-usdc-500.md": 6
+    }
+  },
+  "plans": [
+    {
+      "id": "plan:aave-flash:uniswap-v3-500-to-uniswap-v3-3000",
+      "title": "Aave V3 flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.05% -> sell on Uniswap V3 WETH/USDC 0.30% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -5.5909,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -5.5909 .. p90 -5.5909 usd"
+      }
+    },
+    {
+      "id": "plan:aave-flash:uniswap-v3-3000-to-uniswap-v3-500",
+      "title": "Aave V3 flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.30% -> sell on Uniswap V3 WETH/USDC 0.05% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -15.4742,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -15.4742 .. p90 -15.4742 usd"
+      }
+    },
+    {
+      "id": "plan:morpho-flash:uniswap-v3-500-to-uniswap-v3-3000",
+      "title": "Morpho Blue flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.05% -> sell on Uniswap V3 WETH/USDC 0.30% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -4.3409,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -4.3409 .. p90 -4.3409 usd"
+      }
+    },
+    {
+      "id": "plan:morpho-flash:uniswap-v3-3000-to-uniswap-v3-500",
+      "title": "Morpho Blue flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.30% -> sell on Uniswap V3 WETH/USDC 0.05% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -14.2242,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -14.2242 .. p90 -14.2242 usd"
+      }
+    },
+    {
+      "id": "plan:balancer-flash:uniswap-v3-500-to-uniswap-v3-3000",
+      "title": "Balancer V2 flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.05% -> sell on Uniswap V3 WETH/USDC 0.30% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -4.3409,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -4.3409 .. p90 -4.3409 usd"
+      }
+    },
+    {
+      "id": "plan:balancer-flash:uniswap-v3-3000-to-uniswap-v3-500",
+      "title": "Balancer V2 flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.30% -> sell on Uniswap V3 WETH/USDC 0.05% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -14.2242,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -14.2242 .. p90 -14.2242 usd"
+      }
+    },
+    {
+      "id": "plan:compound-flash:uniswap-v3-500-to-uniswap-v3-3000",
+      "title": "Compound III flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.05% -> sell on Uniswap V3 WETH/USDC 0.30% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -4.3409,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -4.3409 .. p90 -4.3409 usd"
+      }
+    },
+    {
+      "id": "plan:compound-flash:uniswap-v3-3000-to-uniswap-v3-500",
+      "title": "Compound III flash loan -> buy WETH on Uniswap V3 WETH/USDC 0.30% -> sell on Uniswap V3 WETH/USDC 0.05% -> repay",
+      "status": "simulating",
+      "verdict": "collecting",
+      "samples": 1,
+      "net_per_trade_usd": -14.2242,
+      "usd_per_month": 0,
+      "refused": null,
+      "measured": {
+        "n": 1,
+        "window": "blocks 68425590-68425590",
+        "source": "Base eth_call slot0+liquidity, Uniswap V3 swap maths",
+        "bound": "p10 -14.2242 .. p90 -14.2242 usd"
+      }
+    },
+    {
+      "id": "plan:morpho-liquidate",
+      "title": "Morpho Blue liquidation on one Base market",
+      "status": "blocked",
+      "verdict": "blocked",
+      "samples": 0,
+      "net_per_trade_usd": null,
+      "usd_per_month": null,
+      "refused": null,
+      "measured": null
+    },
+    {
+      "id": "plan:aave-liquidate",
+      "title": "Aave V3 liquidation on Base",
+      "status": "blocked",
+      "verdict": "blocked",
+      "samples": 0,
+      "net_per_trade_usd": null,
+      "usd_per_month": null,
+      "refused": null,
+      "measured": null
+    }
+  ],
+  "dex": {
+    "net_bps": -30.778678349961304,
+    "gross_median_bps": 9.2302,
+    "fee_bps": 40,
+    "samples": 6,
+    "closed": true,
+    "refused": null,
+    "measured": {
+      "n": 6,
+      "window": "blocks 68415435-68417740",
+      "source": "Base slot0 reads on Uniswap V3 0.05% and 0.30% WETH/USDC pools",
+      "bound": "p10 -30.78 .. p90 -30.78 bps"
+    }
+  },
+  "tests": 49
+}
