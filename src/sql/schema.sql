@@ -200,6 +200,14 @@ CREATE TABLE IF NOT EXISTS plan_samples (
   UNIQUE (plan_id, block)
 );
 
+-- Figures of every reading, appended and never overwritten. One row per report.
+CREATE TABLE IF NOT EXISTS stats_history (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  taken_at  TEXT NOT NULL,
+  block     INTEGER,
+  payload   TEXT NOT NULL   -- the whole snapshot: facts, plans, dex, tests
+);
+
 -- Alerts we sent (or failed to send).
 CREATE TABLE IF NOT EXISTS alerts (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,

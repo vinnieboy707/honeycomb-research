@@ -13,6 +13,7 @@ import { ingestFactDocs, registrySummary, allFacts } from './facts.js';
 import { composePlans, rankedPlans, evaluatePlans, fundingAsk } from './plans.js';
 import { ingestAll, ingestBlockWindow, baseFeeGweiNow } from './ingest.js';
 import { renderText, writeReport, collectState } from './report.js';
+import { loadSnapshot, statsPath } from './statsnap.js';
 import { runDaemon } from './run.js';
 
 const cmd = process.argv[2] ?? 'help';
@@ -24,6 +25,13 @@ function banner(res) {
   console.log(`plans: ${res.plans.total} composed, ${res.plans.samples} samples taken, top ${res.plans.top ?? 'none'} (${res.plans.topStatus ?? 'n/a'})`);
   if (res.dex?.sentence) console.log(res.dex.sentence);
   if (res.fundingAsk) console.log(`FUNDING ASK: $${res.fundingAsk.usd} for ${res.fundingAsk.plan}`);
+}
+
+// A command that reads or prints the registry must first register any document
+// that arrived since the last cycle (a fresh clone, or a git pull). This is the
+// fix for a page that said "FACTS 0 from 0 docs" while the docs were on disk.
+function ingestDocs(ctx) {
+  return ingestFactDocs(ctx);
 }
 
 function withDb(fn) {
@@ -100,6 +108,8 @@ async function main() {
     const db = openDb(config.dbPath);
     try {
       const ctx = makeContext({ config, db });
+      const ing = ingestDocs(ctx);
+      if (ing.facts > 0) console.log(`facts +${ing.facts} from ${ing.docs} new document(s) before the report`);
       ctx.head = null;
       const last = db.prepare('SELECT * FROM cycles ORDER BY id DESC LIMIT 1').get();
       ctx.head = last?.head_block ?? null;
@@ -114,6 +124,12 @@ async function main() {
   }
 
   if (cmd === 'serve') {
+    // Register any new reference document and rebuild the page before serving it.
+    withDb((db) => {
+      const ctx = makeContext({ config, db });
+      ingestDocs(ctx);
+      writeReport(ctx);
+    });
     const dir = path.dirname(config.reportPath);
     fs.mkdirSync(dir, { recursive: true });
     const types = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.md': 'text/plain; charset=utf-8' };
@@ -142,6 +158,7 @@ async function main() {
 
   if (cmd === 'facts') {
     withDb((db) => {
+      ingestDocs(makeContext({ config, db }));
       const s = registrySummary(db);
       console.log(`fact registry: ${s.facts} facts from ${s.docs} documents`);
       for (const [k, n] of Object.entries(s.byKind)) console.log(`  ${k.padEnd(14)} ${n}`);
@@ -155,6 +172,7 @@ async function main() {
 
   if (cmd === 'plans') {
     withDb((db) => {
+      ingestDocs(makeContext({ config, db }));
       evaluatePlans(makeContext({ config, db }));
       const rows = rankedPlans(db);
       console.log(`plans (${rows.length})`);
@@ -166,6 +184,32 @@ async function main() {
       }
       const ask = fundingAsk(db);
       console.log(ask ? `FUNDING ASK: $${Number(ask.funding_ask_usd).toFixed(2)} for ${ask.id}` : 'FUNDING ASK: none yet');
+    });
+    return;
+  }
+
+  if (cmd === 'stats') {
+    withDb((db) => {
+      const ctx = makeContext({ config, db });
+      ingestDocs(ctx);
+      const last = db.prepare('SELECT * FROM cycles ORDER BY id DESC LIMIT 1').get();
+      ctx.head = last?.head_block ?? null;
+      ctx.baseFeeGwei = last?.base_fee_gwei ?? null;
+      const snap = loadSnapshot(ctx);
+      if (!snap) {
+        console.log(`no snapshot yet at ${statsPath(ctx)} — run one cycle`);
+        return;
+      }
+      console.log(`snapshot ${snap.taken_at} at block ${snap.block ?? 'n/a'}`);
+      console.log(`facts ${snap.facts.total} from ${snap.facts.documents} documents`);
+      for (const p of snap.plans) {
+        const net = Number.isFinite(p.net_per_trade_usd) ? `$${Number(p.net_per_trade_usd).toFixed(2)}/trade` : (p.refused ?? 'no number');
+        console.log(`  [${p.status}] ${p.id}: ${net} n=${p.samples}`);
+      }
+      const dex = Number.isFinite(snap.dex.net_bps) ? `${Number(snap.dex.net_bps).toFixed(2)} bps n=${snap.dex.samples}` : (snap.dex.refused ?? 'no reading');
+      console.log(`DEX net ${dex}${snap.dex.closed ? ' (closed)' : ''}`);
+      console.log(`tests ${snap.tests ?? 'not recorded'}`);
+      console.log(`history rows: ${db.prepare('SELECT COUNT(*) AS n FROM stats_history').get().n}`);
     });
     return;
   }
@@ -193,6 +237,7 @@ async function main() {
   node src/cli.js serve     serve the report page on port ${config.reportPort}
   node src/cli.js facts     print the fact registry
   node src/cli.js plans     print the ranked plans and the funding ask
+  node src/cli.js stats     print the stats snapshot and the history count
   node src/cli.js backlog   print the ranked backlog
 
 Everything is read-only: no transactions, no keys, no spend.`);
