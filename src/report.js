@@ -146,8 +146,14 @@ export function collectState(ctx) {
 }
 
 // One plain sentence for the top of the page.
+// The fact count here comes from the same factsSummary row the FACTS line prints
+// (one collectState, one registry), so the top line can never call the registry
+// empty while the FACTS line counts facts behind it.
 export function headlineFor(ctx, state) {
   const { top, ask, dex } = state;
+  const facts = state.factsSummary?.facts ?? 0;
+  const docs = state.factsSummary?.docs ?? 0;
+  const registry = `${facts} facts from ${docs} document${docs === 1 ? '' : 's'}`;
   const parts = [];
   if (top && top.status === 'surviving' && Number.isFinite(top.net_per_trade_usd)) {
     parts.push(`Top plan: ${top.title}.`);
@@ -156,11 +162,20 @@ export function headlineFor(ctx, state) {
   } else if (top && top.status === 'simulating' && top.samples > 0) {
     parts.push(`No plan survives yet. The best composed plan is ${top.title}: ${usd(top.net_per_trade_usd)} net per trade over ${top.samples} of ${ctx.config.caps.minSamples} samples.`);
     parts.push('No funding ask until a plan is positive over 30 samples.');
+  } else if (top && top.status === 'simulating') {
+    parts.push(`No plan survives yet. ${top.title} is composed from the registry and has 0 of ${ctx.config.caps.minSamples} samples.`);
+    parts.push(`No funding ask. The registry holds ${registry}.`);
   } else if (top) {
-    parts.push(`No plan can run yet. ${top.title} is blocked.`);
-    parts.push('No funding ask.');
+    const missing = String(top.blocked_on ?? '').split('; ').filter(Boolean);
+    const first = missing[0] ?? 'a fact that is not documented';
+    const more = missing.length > 1 ? ` and ${missing.length - 1} more` : '';
+    parts.push(`No plan can run yet. ${top.title} is blocked on ${first}${more}.`);
+    parts.push(`No funding ask. The registry holds ${registry}.`);
+  } else if (facts > 0) {
+    parts.push(`No plan composed yet: the registry holds ${registry}, but no plan row was built from them.`);
+    parts.push('No funding ask. Run one cycle.');
   } else {
-    parts.push('No plan composed yet: the fact registry is empty.');
+    parts.push('No plan composed yet: the fact registry is empty (0 facts, 0 documents).');
     parts.push('No funding ask.');
   }
   if (dex?.sentence) parts.push(dex.sentence);
@@ -173,8 +188,15 @@ export function headlineFor(ctx, state) {
   };
 }
 
-export function writeReport(ctx) {
-  const state = collectState(ctx);
+// One sentence for an empty PLANS section. Silence looks like a crash.
+export function whyNoPlans(state) {
+  const facts = state?.factsSummary?.facts ?? 0;
+  const docs = state?.factsSummary?.docs ?? 0;
+  if (facts === 0) return 'no plan composed: the fact registry is empty (0 facts, 0 documents).';
+  return `no plan composed: ${facts} facts from ${docs} documents are registered, but no plan row was built from them. Run one cycle.`;
+}
+
+export function writeReport(ctx, state = collectState(ctx)) {
   // One history row per report, plus the committed snapshot. Kept as history,
   // never overwritten, so the change since the previous reading is always shown.
   const recorded = recordStats(ctx, state);
@@ -343,6 +365,7 @@ export function renderText(ctx, state) {
   lines.push(`FACTS ${state.factsSummary.facts} from ${state.factsSummary.docs} docs`);
   lines.push('');
   lines.push('PLANS');
+  if (state.planRows.length === 0) lines.push(`  ${whyNoPlans(state)}`);
   for (const r of state.planRows.slice(0, 10)) {
     const p = r.plan;
     const net = r.stats ? usd(r.stats.median) : 'no samples';
