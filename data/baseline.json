@@ -1,0 +1,12 @@
+{
+  "source": "block recovery keeper, measured by Chenzo, treated as the starting measurement",
+  "aave_liquidations_7d": 1,
+  "morpho_liquidations_7d": 4,
+  "compound_events_7d": 40,
+  "compound_liquidations_7d": 0,
+  "gas_base_fee_gwei": 0.005,
+  "sweeps": 1200,
+  "sweep_days": 7,
+  "wins": 0,
+  "note": "Do not re-derive these. The loop measures its own numbers and reports them beside these."
+}

@@ -1,0 +1,28 @@
+[Unit]
+Description=Honeycomb permanent research loop (read-only)
+Documentation=file:/home/jeffrey/honeycomb/research/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jeffrey
+Group=jeffrey
+WorkingDirectory=/home/jeffrey/honeycomb/research
+EnvironmentFile=-/home/jeffrey/honeycomb/research/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env node src/cli.js run
+Restart=always
+RestartSec=10
+KillSignal=SIGTERM
+TimeoutStopSec=30
+StandardOutput=append:/home/jeffrey/honeycomb/research/data/research.log
+StandardError=append:/home/jeffrey/honeycomb/research/data/research.log
+
+# Read-only research: no new privileges, no writable system paths.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
