@@ -42,7 +42,7 @@ test('the page leads with the ranked plans, the top plan sentence and one fundin
   const html = fs.readFileSync(out.htmlPath, 'utf8');
 
   assert.match(html, /Ranked plans/);
-  assert.ok(html.indexOf('class="topline"') < html.indexOf('Ranked plans'), 'the sentence comes first');
+  assert.ok(html.indexOf('class=\"topline\"') < html.indexOf('Ranked plans'), 'the sentence comes first');
   assert.match(html, /Top plan:/);
   assert.match(html, /Funding ask/);
   assert.match(html, /\$\d+\.\d\d net per trade/);
@@ -85,6 +85,33 @@ test('a number without n, window, source and bound is refused, not printed', () 
   const html = renderHtml(ctx, collectState(ctx));
   assert.match(html, /refused:/, 'the page prints the refusal');
   assert.match(html, /has no n/, 'and names the missing part');
+  closeDb(db);
+});
+
+test('the top line never calls the registry empty while the FACTS line counts facts', () => {
+  // This is the state that printed the contradiction: facts ingested, no plan
+  // row yet. The top line said "the fact registry is empty" and the FACTS line
+  // said 38 facts from 7 docs in the same output.
+  const { db, ctx } = setup();
+  db.prepare('DELETE FROM plans').run();
+  const state = collectState(ctx);
+  assert.ok(state.factsSummary.facts > 0, 'the registry has facts');
+  assert.doesNotMatch(state.headline.sentence, /registry is empty/, 'a full registry is never called empty');
+  assert.match(state.headline.sentence, new RegExp(`${state.factsSummary.facts} facts from ${state.factsSummary.docs} document`),
+    'the top line counts the registry it read');
+
+  const text = renderText(ctx, state);
+  const factsLine = text.match(/^FACTS (\d+) from (\d+) docs$/m);
+  assert.ok(factsLine, 'the FACTS line prints');
+  assert.equal(Number(factsLine[1]), state.factsSummary.facts, 'both lines count the same registry');
+  assert.ok(state.headline.sentence.includes(`${factsLine[1]} facts from ${factsLine[2]} document`), 'the two lines agree');
+
+  const plansSection = text.split('PLANS')[1].split('SINCE THE LAST READING')[0];
+  assert.match(plansSection, /no plan composed: \d+ facts from \d+ documents/, 'an empty PLANS section says why, it is not silent');
+
+  // An empty registry may still be called empty.
+  db.prepare('DELETE FROM facts').run();
+  assert.match(collectState(ctx).headline.sentence, /registry is empty/);
   closeDb(db);
 });
 

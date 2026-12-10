@@ -12,7 +12,7 @@ import { ingestInbox } from './docs/inbox.js';
 import { ingestFactDocs, registrySummary, allFacts } from './facts.js';
 import { composePlans, rankedPlans, evaluatePlans, fundingAsk } from './plans.js';
 import { ingestAll, ingestBlockWindow, baseFeeGweiNow } from './ingest.js';
-import { renderText, writeReport, collectState } from './report.js';
+import { renderText, writeReport, collectState, whyNoPlans } from './report.js';
 import { loadSnapshot, statsPath } from './statsnap.js';
 import { runDaemon } from './run.js';
 
@@ -114,8 +114,13 @@ async function main() {
       const last = db.prepare('SELECT * FROM cycles ORDER BY id DESC LIMIT 1').get();
       ctx.head = last?.head_block ?? null;
       ctx.baseFeeGwei = last?.base_fee_gwei ?? null;
-      const out = writeReport(ctx);
-      console.log(renderText(ctx, collectState(ctx)));
+      // Plans are built from the facts just registered, so the top line and the
+      // FACTS line describe one registry, read once.
+      composePlans(ctx);
+      evaluatePlans(ctx);
+      const state = collectState(ctx);
+      const out = writeReport(ctx, state);
+      console.log(renderText(ctx, state));
       console.log(`html: ${out.htmlPath}`);
     } finally {
       closeDb(db);
@@ -128,6 +133,8 @@ async function main() {
     withDb((db) => {
       const ctx = makeContext({ config, db });
       ingestDocs(ctx);
+      composePlans(ctx);
+      evaluatePlans(ctx);
       writeReport(ctx);
     });
     const dir = path.dirname(config.reportPath);
@@ -173,9 +180,13 @@ async function main() {
   if (cmd === 'plans') {
     withDb((db) => {
       ingestDocs(makeContext({ config, db }));
+      // Compose first, then evaluate: without this step a fresh pull printed
+      // "plans (0)" and nothing else.
+      composePlans(makeContext({ config, db }));
       evaluatePlans(makeContext({ config, db }));
       const rows = rankedPlans(db);
       console.log(`plans (${rows.length})`);
+      if (rows.length === 0) console.log(`  ${whyNoPlans(collectState(makeContext({ config, db })))}`);
       for (const p of rows) {
         const net = Number.isFinite(p.net_per_trade_usd) ? `$${Number(p.net_per_trade_usd).toFixed(4)}/trade` : 'no net yet';
         const mo = Number.isFinite(p.usd_per_month) ? `$${Number(p.usd_per_month).toFixed(2)}/mo` : '';
