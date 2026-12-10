@@ -1,0 +1,20 @@
+{
+  "name": "honeycomb-research",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Permanent research loop for Honeycomb: ingests free Base data, tests one falsifiable hypothesis per cycle against measured numbers, keeps SQLite state, writes a phone-readable report.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "init": "node src/cli.js init",
+    "research": "node src/cli.js run",
+    "research:once": "node src/cli.js cycle",
+    "ingest": "node src/cli.js ingest",
+    "backlog": "node src/cli.js backlog",
+    "report": "node src/cli.js report",
+    "report:serve": "node src/cli.js serve",
+    "test": "node --test test/*.test.js"
+  }
+}
