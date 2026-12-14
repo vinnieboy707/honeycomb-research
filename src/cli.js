@@ -15,8 +15,47 @@ import { ingestAll, ingestBlockWindow, baseFeeGweiNow } from './ingest.js';
 import { renderText, writeReport, collectState, whyNoPlans } from './report.js';
 import { loadSnapshot, statsPath } from './statsnap.js';
 import { runDaemon } from './run.js';
+import { CHAIN_KEYS, loadLastRivals, renderSummary, runRivals } from './rivals.js';
 
 const cmd = process.argv[2] ?? 'help';
+
+// Flags for the rivals command. Every flag is optional; the defaults scan the
+// last four days on Ethereum mainnet.
+const NUMERIC_FLAGS = {
+  '--days': 'days', '--from': 'fromBlock', '--to': 'toBlock', '--chunk': 'chunk',
+  '--gap': 'gap', '--retries': 'retries', '--max-calls': 'maxCalls',
+};
+const TEXT_FLAGS = { '--chain': 'chain', '--out': 'outDir', '--md': 'mdFile', '--rpc': 'rpc', '--log-rpc': 'logRpc' };
+
+function parseRivalsFlags(argv) {
+  const out = { pools: null, last: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i];
+    const value = () => argv[(i += 1)];
+    if (flag === '--pools') {
+      out.pools = String(value() ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+      continue;
+    }
+    if (flag === '--last') {
+      out.last = true;
+      continue;
+    }
+    if (NUMERIC_FLAGS[flag]) {
+      const n = Number(value());
+      if (!Number.isFinite(n) || n < 0) throw new Error(`${flag} needs a number, got ${argv[i]}`);
+      out[NUMERIC_FLAGS[flag]] = n;
+      continue;
+    }
+    if (TEXT_FLAGS[flag]) {
+      const v = value();
+      if (!v) throw new Error(`${flag} needs a value`);
+      out[TEXT_FLAGS[flag]] = v;
+      continue;
+    }
+    throw new Error(`unknown option ${flag} (try: node src/cli.js help)`);
+  }
+  return out;
+}
 
 function banner(res) {
   if (!res) return;
@@ -225,6 +264,50 @@ async function main() {
     return;
   }
 
+  if (cmd === 'rivals') {
+    ensureDirs(config);
+    const opts = parseRivalsFlags(process.argv.slice(3));
+    const db = openDb(config.dbPath);
+    try {
+      if (opts.last) {
+        const last = loadLastRivals({ db });
+        console.log(last ? JSON.stringify(last, null, 2) : 'no rivals reading yet: run node src/cli.js rivals --chain ethereum --days 1');
+        return;
+      }
+      const chainKey = opts.chain ?? 'ethereum';
+      if (opts.rpc) {
+        if (!config.chains[chainKey]) throw new Error(`chain ${chainKey} is not configured (use ${CHAIN_KEYS.join(' or ')})`);
+        config.chains[chainKey].rpc = opts.rpc;
+      }
+      const ctx = makeContext({ config, db });
+      ctx.budget = { max: Number.isFinite(opts.maxCalls) ? opts.maxCalls : Infinity, used: 0 };
+      const res = await runRivals(ctx, {
+        chain: chainKey,
+        days: opts.days,
+        logRpc: opts.logRpc,
+        fromBlock: opts.fromBlock,
+        toBlock: opts.toBlock,
+        chunk: opts.chunk,
+        gap: opts.gap,
+        retries: opts.retries,
+        pools: opts.pools,
+        outDir: opts.outDir,
+        mdFile: opts.mdFile,
+        log: (m) => console.log(`  ${m}`),
+      });
+      console.log(renderSummary(res));
+      console.log(`rpc calls ${ctx.budget.used}`);
+      if (res.events < 10) console.log(`SAMPLE too small for a conclusion: ${res.events} events (< 10).`);
+      if (res.failures.length > 0) {
+        console.error(`FAILED ${res.failures.length} read(s): the counts above are a lower bound, not the whole window.`);
+        process.exitCode = 1;
+      }
+    } finally {
+      closeDb(db);
+    }
+    return;
+  }
+
   if (cmd === 'backlog') {
     withDb((db) => {
       seedBacklog(db);
@@ -250,6 +333,10 @@ async function main() {
   node src/cli.js plans     print the ranked plans and the funding ask
   node src/cli.js stats     print the stats snapshot and the history count
   node src/cli.js backlog   print the ranked backlog
+  node src/cli.js rivals    read rivals' Aave V3 liquidations and write RIVALS.md
+                            --chain ethereum|base --days 4 --from N --to N
+                            --pools a,b --chunk N --gap MS --rpc URL
+                            --log-rpc URL --md FILE --out DIR --max-calls N --last
 
 Everything is read-only: no transactions, no keys, no spend.`);
     return;

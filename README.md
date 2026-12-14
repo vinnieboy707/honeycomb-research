@@ -36,6 +36,34 @@ The old thread printed “9.23 bps median gap” as if it were an edge. The pool
 
 On the measured samples the net is −30.78 bps over 6 samples, so the thread is closed.
 
+## The rival miner
+
+Reading old blocks does not win a block. It wins the market: every rival's liquidation is on chain with its gas, its tip and its asset choices, so a habit becomes a rule you can price.
+
+One command reads a window of Aave V3 `LiquidationCall` events and writes the raw record plus `RIVALS.md`:
+
+```
+node src/cli.js rivals --chain ethereum --days 4          # or --chain base
+node src/cli.js rivals --chain ethereum --from 26590000 --to 26625059
+node src/cli.js rivals --last                            # the last reading, as JSON
+```
+
+It answers five questions with counts, not opinions:
+
+1. **Who takes what.** One row per event in `data/rivals/<chain>-<from>-<to>.jsonl`: pool, liquidator, debt asset, collateral asset, amount repaid, bonus paid, block, transaction position in the block, log index, gas used, effective gas price and tip.
+2. **What each rival always does, and never does.** Per liquidator: events, assets, the smallest and largest it takes, median gas and tip, whether it is ever in the block where the position crossed, whether it ever takes a second event in one block, and whether it looks like a bot with a rule or an occasional manual actor.
+3. **What they skip.** Health factor at block-1 and after the liquidation block for every account that emitted an event, so a position left under the line is counted. Aave V3 has no on-chain borrower list, so a borrower who was liquidatable and never touched is invisible: `RIVALS.md` prints that as NOT MEASURED with the reason, and never as a zero.
+4. **The floor they price at.** Smallest accepted debt, realised bonus, median gas cost, the break-even debt, and the implied floor per rival.
+5. **Habits worth exploiting.** Each one a testable hypothesis with the money attached: what it predicts, the monthly value at the measured event rate, and the cheapest test that kills it.
+
+`RIVALS.md` at the repo root holds the tables, the floors and the ranked hypotheses. Every number carries its block range and the command that produced it. An address is an address: nothing names a person or claims an identity from an address. A window with fewer than 10 events is printed as a sample too small to conclude from.
+
+Free endpoints differ in what they allow, so the miner uses two and needs no key for either. Logs come from `rpc.flashbots.net`, which answers 2,000 blocks per `eth_getLogs` request at any depth. Receipts, block headers and archive `eth_call` come from `eth-mainnet.public.blastapi.io`, which the log endpoint refuses. `eth.drpc.org` and `ethereum-rpc.publicnode.com` were tried first and are not used: drpc rate limits the free tier to a handful of calls a minute, and publicnode refuses anything older than about 10,000 blocks. The miner halves its own chunk when an endpoint refuses a width, so a refusal shrinks the read instead of failing it, and it retries a 429 with a growing pause. Override with `ETH_LOG_RPC_URL` / `--log-rpc` and `ETH_RPC_URL` / `--rpc`.
+
+Pool addresses are from Aave's address book and each one is checked with `eth_getCode` before any log read, so a wrong address is a FAILED read, not a silent zero. Prices come from real Uniswap V3 pools found through the factory: stablecoins at $1.00 (labelled), WETH from the WETH/USDC pool, other assets from a pool against USDC or against WETH. An asset with no pool, or a pool with no liquidity, stays unpriced and is counted but never valued.
+
+On 2026-12-14 one run of four days found 33 events from 10 liquidators with an empty FAILED list; the record is `data/rivals/ethereum-26596440-26625239.jsonl` and the report is `RIVALS.md`.
+
 ## Reference documents it starts with
 
 `docs/reference/` holds the documents the registry is built from, each with a `source:` line:
@@ -82,6 +110,9 @@ src/sql/schema.sql      full schema (deliverable, plain SQL)
 src/rpc.js              read-only JSON-RPC client, 2000-block log window, cache, allowlist
 src/ingest.js           block, base fee and venue log ingestion with a disk cursor
 src/venues.js           Aave V3, Morpho Blue, Compound III decoders
+src/rivals.js           the rival miner: log window, one row per event, floors, hypotheses
+RIVALS.md               the per-rival table, the floors and the ranked hypotheses (written by the miner)
+data/rivals/*.jsonl      the raw record: one row per liquidation event
 src/prices.js           WETH price from a real pool, stablecoins at $1
 src/hypotheses.js       the legacy numeric probes, including the corrected DEX net
 src/report.js           phone page, JSON state, narrow text summary
@@ -96,7 +127,7 @@ data/stats.json           the last committed reading the gate compares against
 scripts/test-run.js     runs the suite and records the test count
 scripts/check-stats.js  the regression gate: data/stats.json against what the loop holds now
 deploy/honeycomb-research.service  systemd unit
-test/                   offline tests with a mocked RPC
+test/                   offline tests with a mocked RPC (rivals.test.js covers the miner)
 ```
 
 ## Database
@@ -147,6 +178,7 @@ node src/cli.js facts     print the fact registry
 node src/cli.js plans     print ranked plans and the funding ask
 node src/cli.js report    print the summary, rewrite the page
 node src/cli.js serve     serve the page on port 8090
+node src/cli.js rivals    read rival liquidations, write the raw record and RIVALS.md
 ```
 
 ## Alerts
@@ -171,4 +203,6 @@ The tests mock the RPC endpoint, so they run offline: keccak vectors and derived
 - The trade rate per day is one trade per profitable observation, capped at 4 a day by `CAP_DAILY_USD`.
 - L2 gas costs are not part of a plan yet.
 - Morpho and Aave liquidation plans are blocked until a document states their oracle, borrow limit and liquidation bonus.
+- The rival miner cannot list the pool's borrowers: Aave V3 has no on-chain borrower list, so a liquidatable position that nobody touched and that never emitted an event cannot be counted. `RIVALS.md` says so instead of guessing.
+- Rival value per month is the liquidation bonus minus gas. Capital cost is not charged, so every monthly figure is a lower bound.
 - It does not send transactions, deploy contracts, or spend money. A transaction method is refused by the RPC client before any request leaves the box.

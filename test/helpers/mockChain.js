@@ -5,12 +5,28 @@ import { selector } from '../../src/keccak.js';
 
 export const SEL = {
   decimals: selector('decimals()'),
+  symbol: selector('symbol()'),
   getPool: selector('getPool(address,address,uint24)'),
   slot0: selector('slot0()'),
   token0: selector('token0()'),
+  token1: selector('token1()'),
   liquidity: selector('liquidity()'),
   gasPrice: selector('gasPrice()'),
+  userAccountData: selector('getUserAccountData(address)'),
 };
+
+// An ABI-encoded string, the way ERC-20 symbol() and name() answer.
+export function abiString(text) {
+  const hex = Buffer.from(String(text), 'utf8').toString('hex');
+  return `0x${(32).toString(16).padStart(64, '0')}${(hex.length / 2).toString(16).padStart(64, '0')}${hex.padEnd(64, '0')}`;
+}
+
+// getUserAccountData: six words, the last one is the health factor.
+export function accountDataWords(hf) {
+  const base = 1000n * 10n ** 8n;
+  return `0x${[base, base / 2n, 0n, 8000n, 7500n, BigInt(Math.round(hf * 1e6)) * 10n ** 12n]
+    .map((w) => w.toString(16).padStart(64, '0')).join('')}`;
+}
 
 export function word(value, decimals = 0) {
   const scaled = BigInt(Math.round(Number(value) * 10 ** decimals));
@@ -44,6 +60,9 @@ export function mockFetch({
   gasPrices = {},
   ethPriceUsd = 3000,
   callHandler = null,
+  receipts = {},
+  noCode = [],
+  baseFeeFor = null,
 } = {}) {
   const stats = { calls: 0, byMethod: {}, logRanges: [], urls: {} };
 
@@ -65,12 +84,31 @@ export function mockFetch({
       }
       case 'eth_getBlockByNumber': {
         const n = Number(body.params[0]);
+        const fee = baseFeeFor ? baseFeeFor(n) : baseFeeGwei;
         return respond(body.id, {
           number: `0x${n.toString(16)}`,
           timestamp: `0x${(1700000000 + n * 2).toString(16)}`,
-          baseFeePerGas: `0x${BigInt(Math.round(baseFeeGwei * 1e9)).toString(16)}`,
+          baseFeePerGas: `0x${BigInt(Math.round(fee * 1e9)).toString(16)}`,
           gasUsed: '0x5208',
           gasLimit: '0x1c9c380',
+        });
+      }
+      case 'eth_getCode': {
+        const to = String(body.params[0]).toLowerCase();
+        return respond(body.id, noCode.includes(to) ? '0x' : '0x6001600055');
+      }
+      case 'eth_getTransactionReceipt': {
+        const hash = String(body.params[0]).toLowerCase();
+        const given = receipts[hash] ?? {};
+        const gasUsed = given.gasUsed ?? 200000;
+        const effGas = given.effectiveGasPrice ?? (BigInt(Math.round(baseFeeGwei * 1e9)) + 1_000_000n);
+        return respond(body.id, {
+          transactionHash: hash,
+          blockNumber: `0x${(given.block ?? head).toString(16)}`,
+          transactionIndex: `0x${(given.transactionIndex ?? 0).toString(16)}`,
+          gasUsed: `0x${BigInt(gasUsed).toString(16)}`,
+          effectiveGasPrice: `0x${BigInt(effGas).toString(16)}`,
+          status: '0x1',
         });
       }
       case 'eth_getLogs': {
@@ -90,7 +128,7 @@ export function mockFetch({
       case 'eth_call': {
         const { to, data } = body.params[0];
         if (callHandler) {
-          const res = callHandler({ to: String(to).toLowerCase(), data: String(data), chainUrl: url });
+          const res = callHandler({ to: String(to).toLowerCase(), data: String(data), chainUrl: url, block: body.params[1] });
           if (res !== undefined) return respond(body.id, res);
         }
         const sel = String(data).slice(0, 10);

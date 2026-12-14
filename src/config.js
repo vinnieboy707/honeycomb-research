@@ -92,6 +92,21 @@ export const config = {
       blockSeconds: 2,
       enabled: bool('RESEARCH_L2_CHAINS', true),
     },
+    // Used by the rival miner only. Two free endpoints, no key: one for wide
+    // historic logs, one for receipts and archive eth_call.
+    ethereum: {
+      key: 'ethereum',
+      label: 'Ethereum mainnet',
+      // blastapi answers historic receipts, block headers and eth_call without
+      // a key; publicnode refuses anything older than ~10,000 blocks without a
+      // token, and eth.drpc.org rate limits the free tier hard.
+      rpc: str('ETH_RPC_URL', 'https://eth-mainnet.public.blastapi.io'),
+      // rpc.flashbots.net is free and answers 2,000 blocks per eth_getLogs
+      // request at any depth. It does not serve receipts or eth_call.
+      logRpc: str('ETH_LOG_RPC_URL', 'https://rpc.flashbots.net'),
+      blockSeconds: 12,
+      enabled: true,
+    },
   },
 
   // Hard limits
@@ -117,6 +132,15 @@ export const config = {
 
   // Gas economics
   liquidationBonusBps: num('LIQUIDATION_BONUS_BPS', 500), // Aave V3 Base typical 5%
+
+  // Rival miner. The chunk is the eth_getLogs width; each chain sets its own and
+  // this is only the last-resort default. The gap keeps a free endpoint from
+  // rate limiting.
+  rivals: {
+    chunkBlocks: num('RIVALS_CHUNK_BLOCKS', 2000),
+    gapMs: num('RIVALS_GAP_MS', 250),
+    stateGapMs: num('RIVALS_STATE_GAP_MS', 250),
+  },
 
   // Alerts: free ntfy topic. No key, no account.
   ntfyUrl: str('NTFY_URL', 'https://ntfy.sh'),

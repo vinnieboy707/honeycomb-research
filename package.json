@@ -16,6 +16,7 @@
     "report": "node src/cli.js report",
     "report:serve": "node src/cli.js serve",
     "test": "node scripts/test-run.js",
+    "rivals": "node src/cli.js rivals",
     "check:stats": "node scripts/check-stats.js",
     "check": "npm test && npm run check:stats",
     "stats": "node src/cli.js stats"

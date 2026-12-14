@@ -1,0 +1,1084 @@
+{
+  "generated_at": "2026-12-14T01:34:56.464Z",
+  "chain": {
+    "key": "ethereum",
+    "label": "Ethereum mainnet"
+  },
+  "command": "node src/cli.js rivals --chain ethereum --from 26596440 --to 26625239 --days 4",
+  "window": {
+    "from_block": 26596440,
+    "to_block": 26625239,
+    "blocks": 28800,
+    "days": 4,
+    "head": 26625239,
+    "block_seconds": 12,
+    "pools": [
+      {
+        "label": "Aave V3 Core",
+        "address": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 25,
+        "read": true
+      },
+      {
+        "label": "Aave V3 Lido",
+        "address": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 8,
+        "read": true
+      }
+    ],
+    "priced": 32,
+    "unpriced": 1,
+    "unpriced_pairs": {
+      "USDtb/WBTC": 1
+    },
+    "gas_unread": 0,
+    "hf_unread": 0,
+    "eth_usd": 1472.4370146215613,
+    "price_source": "Uniswap V3 WETH/USDC 0.05% on Ethereum mainnet",
+    "log_source": "https://rpc.flashbots.net",
+    "state_source": "https://eth-mainnet.public.blastapi.io",
+    "log_chunk": 2000,
+    "log_gap_ms": 250,
+    "state_gap_ms": 250
+  },
+  "events": 33,
+  "distinct_liquidators": 10,
+  "rivals": [
+    {
+      "address": "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab",
+      "events": 7,
+      "pricedEvents": 7,
+      "collateralAssets": {
+        "WETH": 4,
+        "WBTC": 3
+      },
+      "debtAssets": {
+        "USDT": 4,
+        "USDS": 1,
+        "GHO": 1,
+        "USDC": 1
+      },
+      "smallestDebtUsd": 0.128211,
+      "medianDebtUsd": 0.226923,
+      "largestDebtUsd": 0.31997,
+      "medianGas": 6844900,
+      "medianTipGwei": 0.059504636,
+      "medianGasCostUsd": 2.889689760325688,
+      "bonusRate": 0.03780922618664886,
+      "breakEvenDebtUsd": 76.42816454535351,
+      "impliedFloorUsd": 0.128211,
+      "netPerEventUsd": {
+        "n": 7,
+        "min": -3.6766852525059317,
+        "median": -2.8784214569720983,
+        "max": -0.3478453094741363,
+        "p10": -3.6766852525059317,
+        "p90": -0.3478453094741363
+      },
+      "crossingInOwnBlock": 0,
+      "alreadyLiquidatable": 7,
+      "healthUnread": 0,
+      "secondEventInBlock": 3,
+      "blocks": [
+        26596580,
+        26596642,
+        26597659,
+        26625230
+      ],
+      "kind": "bot with a rule",
+      "reasons": [
+        "3 second events in one block",
+        "7 events in the window",
+        "realised bonus 3.78% every time"
+      ]
+    },
+    {
+      "address": "0xeb08144eb947211571b729b25be4846e6a251e42",
+      "events": 7,
+      "pricedEvents": 6,
+      "collateralAssets": {
+        "WETH": 1,
+        "wstETH": 3,
+        "weETH": 1,
+        "WBTC": 1,
+        "USDC": 1
+      },
+      "debtAssets": {
+        "USDC": 3,
+        "USDS": 1,
+        "USDtb": 1,
+        "GHO": 1,
+        "WBTC": 1
+      },
+      "smallestDebtUsd": 0.000005,
+      "medianDebtUsd": 0.12142686294805922,
+      "largestDebtUsd": 0.20801,
+      "medianGas": 4328010,
+      "medianTipGwei": 0.020984049,
+      "medianGasCostUsd": 0.37656112470713227,
+      "bonusRate": 0.05460970522603899,
+      "breakEvenDebtUsd": 6.895498211324907,
+      "impliedFloorUsd": 0.000005,
+      "netPerEventUsd": {
+        "n": 6,
+        "min": -2.8896339226906633,
+        "median": -0.4785473716352867,
+        "max": -0.3332577460791666,
+        "p10": -2.8896339226906633,
+        "p90": -0.3332577460791666
+      },
+      "crossingInOwnBlock": 0,
+      "alreadyLiquidatable": 7,
+      "healthUnread": 0,
+      "secondEventInBlock": 3,
+      "blocks": [
+        26596642,
+        26597659,
+        26604337,
+        26625005
+      ],
+      "kind": "bot with a rule",
+      "reasons": [
+        "3 second events in one block",
+        "7 events in the window",
+        "realised bonus 5.46% every time"
+      ]
+    },
+    {
+      "address": "0x6f33a527d716e034f0631d8e9ecf85df091386ac",
+      "events": 5,
+      "pricedEvents": 5,
+      "collateralAssets": {
+        "wstETH": 3,
+        "WETH": 2
+      },
+      "debtAssets": {
+        "USDC": 5
+      },
+      "smallestDebtUsd": 0.000117,
+      "medianDebtUsd": 0.037436,
+      "largestDebtUsd": 0.133274,
+      "medianGas": 6844900,
+      "medianTipGwei": 0.052775051,
+      "medianGasCostUsd": 2.889689760325688,
+      "bonusRate": 0.043553654168962244,
+      "breakEvenDebtUsd": 66.34781433299287,
+      "impliedFloorUsd": 0.000117,
+      "netPerEventUsd": {
+        "n": 5,
+        "min": -3.6806994490746554,
+        "median": -2.889457756149634,
+        "max": -0.5871650473428021,
+        "p10": -3.6806994490746554,
+        "p90": -0.5871650473428021
+      },
+      "crossingInOwnBlock": 0,
+      "alreadyLiquidatable": 5,
+      "healthUnread": 0,
+      "secondEventInBlock": 2,
+      "blocks": [
+        26596580,
+        26596642,
+        26597659
+      ],
+      "kind": "bot with a rule",
+      "reasons": [
+        "2 second events in one block",
+        "5 events in the window",
+        "realised bonus 4.36% every time"
+      ]
+    },
+    {
+      "address": "0x00acd5005200e7009beb000000e35e1e002b5565",
+      "events": 4,
+      "pricedEvents": 4,
+      "collateralAssets": {
+        "cbBTC": 1,
+        "WBTC": 1,
+        "USDT": 2
+      },
+      "debtAssets": {
+        "crvUSD": 1,
+        "USDC": 1,
+        "USDe": 2
+      },
+      "smallestDebtUsd": 0.7206814318852094,
+      "medianDebtUsd": 5.77493242395624,
+      "largestDebtUsd": 49.368977,
+      "medianGas": 506734,
+      "medianTipGwei": 0.1924686195,
+      "medianGasCostUsd": 0.22276322727152056,
+      "bonusRate": 0.054837015115284424,
+      "breakEvenDebtUsd": 4.062278495705923,
+      "impliedFloorUsd": 0.7206814318852094,
+      "netPerEventUsd": {
+        "n": 4,
+        "min": 0.004495905598361098,
+        "median": 0.01770691680454663,
+        "max": 1.3895084011597874,
+        "p10": 0.004495905598361098,
+        "p90": 1.3895084011597874
+      },
+      "crossingInOwnBlock": 2,
+      "alreadyLiquidatable": 2,
+      "healthUnread": 0,
+      "secondEventInBlock": 0,
+      "blocks": [
+        26604335,
+        26605579,
+        26609295,
+        26609977
+      ],
+      "kind": "unclear",
+      "reasons": [
+        "4 events, no second event in a block, too few to separate a rule from luck"
+      ]
+    },
+    {
+      "address": "0x39a4fda04c343e849114f62d1547087426e5e997",
+      "events": 4,
+      "pricedEvents": 4,
+      "collateralAssets": {
+        "WBTC": 2,
+        "WETH": 2
+      },
+      "debtAssets": {
+        "USDC": 4
+      },
+      "smallestDebtUsd": 53.514893,
+      "medianDebtUsd": 1554.243154,
+      "largestDebtUsd": 4502.701582,
+      "medianGas": 1248258.5,
+      "medianTipGwei": 0,
+      "medianGasCostUsd": 0.7099459737311419,
+      "bonusRate": 0.052727767933699314,
+      "breakEvenDebtUsd": 13.464366149992136,
+      "impliedFloorUsd": 53.514893,
+      "netPerEventUsd": {
+        "n": 4,
+        "min": 2.901901650443076,
+        "median": 42.01504028599493,
+        "max": 351.4493928437132,
+        "p10": 2.901901650443076,
+        "p90": 351.4493928437132
+      },
+      "crossingInOwnBlock": 4,
+      "alreadyLiquidatable": 0,
+      "healthUnread": 0,
+      "secondEventInBlock": 2,
+      "blocks": [
+        26598530,
+        26607641
+      ],
+      "kind": "bot with a rule",
+      "reasons": [
+        "2 second events in one block",
+        "realised bonus 5.27% every time"
+      ]
+    },
+    {
+      "address": "0x2f58c31578c6d8cd481d2e49a8e511d42ee54992",
+      "events": 2,
+      "pricedEvents": 2,
+      "collateralAssets": {
+        "WETH": 2
+      },
+      "debtAssets": {
+        "USDC": 2
+      },
+      "smallestDebtUsd": 196.039527,
+      "medianDebtUsd": 1346.242309,
+      "largestDebtUsd": 2496.445091,
+      "medianGas": 583090,
+      "medianTipGwei": 0,
+      "medianGasCostUsd": 0.7131897143690342,
+      "bonusRate": 0.08397685893251083,
+      "breakEvenDebtUsd": 8.492693385236032,
+      "impliedFloorUsd": 196.039527,
+      "netPerEventUsd": {
+        "n": 2,
+        "min": 15.749593989706115,
+        "median": 112.3400107575016,
+        "max": 208.9304275252971,
+        "p10": 15.749593989706115,
+        "p90": 208.9304275252971
+      },
+      "crossingInOwnBlock": 2,
+      "alreadyLiquidatable": 0,
+      "healthUnread": 0,
+      "secondEventInBlock": 1,
+      "blocks": [
+        26607735
+      ],
+      "kind": "bot with a rule",
+      "reasons": [
+        "1 second event in one block"
+      ]
+    },
+    {
+      "address": "0x1f2f10d1c40777ae1da742455c65828ff36df387",
+      "events": 1,
+      "pricedEvents": 1,
+      "collateralAssets": {
+        "WETH": 1
+      },
+      "debtAssets": {
+        "WETH": 1
+      },
+      "smallestDebtUsd": 278.0373333567663,
+      "medianDebtUsd": 278.0373333567663,
+      "largestDebtUsd": 278.0373333567663,
+      "medianGas": 284202,
+      "medianTipGwei": 24.917664877,
+      "medianGasCostUsd": 11.121493334031785,
+      "bonusRate": 0.040000000000000056,
+      "breakEvenDebtUsd": 278.0373333507942,
+      "impliedFloorUsd": 278.0373333567663,
+      "netPerEventUsd": {
+        "n": 1,
+        "min": 2.388826914057063e-10,
+        "median": 2.388826914057063e-10,
+        "max": 2.388826914057063e-10,
+        "p10": 2.388826914057063e-10,
+        "p90": 2.388826914057063e-10
+      },
+      "crossingInOwnBlock": 1,
+      "alreadyLiquidatable": 0,
+      "healthUnread": 0,
+      "secondEventInBlock": 0,
+      "blocks": [
+        26622428
+      ],
+      "kind": "occasional manual actor",
+      "reasons": [
+        "only 1 event in the window",
+        "never a second event in one block"
+      ]
+    },
+    {
+      "address": "0x4a00d2e63732932d00f3005c006141fe85000000",
+      "events": 1,
+      "pricedEvents": 1,
+      "collateralAssets": {
+        "DAI": 1
+      },
+      "debtAssets": {
+        "USDT": 1
+      },
+      "smallestDebtUsd": 2.351087,
+      "medianDebtUsd": 2.351087,
+      "largestDebtUsd": 2.351087,
+      "medianGas": 457298,
+      "medianTipGwei": 0.000911696,
+      "medianGasCostUsd": 0.09058245789083755,
+      "bonusRate": 0.04022996425583692,
+      "breakEvenDebtUsd": 2.251616663509589,
+      "impliedFloorUsd": 2.351087,
+      "netPerEventUsd": {
+        "n": 1,
+        "min": 0.0040016880815253175,
+        "median": 0.0040016880815253175,
+        "max": 0.0040016880815253175,
+        "p10": 0.0040016880815253175,
+        "p90": 0.0040016880815253175
+      },
+      "crossingInOwnBlock": 0,
+      "alreadyLiquidatable": 1,
+      "healthUnread": 0,
+      "secondEventInBlock": 0,
+      "blocks": [
+        26597049
+      ],
+      "kind": "occasional manual actor",
+      "reasons": [
+        "only 1 event in the window",
+        "never a second event in one block"
+      ]
+    },
+    {
+      "address": "0x50d5a61268c2b5721b49f33d57d04e65fffc5783",
+      "events": 1,
+      "pricedEvents": 1,
+      "collateralAssets": {
+        "WETH": 1
+      },
+      "debtAssets": {
+        "WETH": 1
+      },
+      "smallestDebtUsd": 279.6312189839609,
+      "medianDebtUsd": 279.6312189839609,
+      "largestDebtUsd": 279.6312189839609,
+      "medianGas": 388153,
+      "medianTipGwei": 19.579755724,
+      "medianGasCostUsd": 11.224254717346591,
+      "bonusRate": 0.040000000000000036,
+      "breakEvenDebtUsd": 280.60636793366456,
+      "impliedFloorUsd": 279.6312189839609,
+      "netPerEventUsd": {
+        "n": 1,
+        "min": -0.03900595798814699,
+        "median": -0.03900595798814699,
+        "max": -0.03900595798814699,
+        "p10": -0.03900595798814699,
+        "p90": -0.03900595798814699
+      },
+      "crossingInOwnBlock": 1,
+      "alreadyLiquidatable": 0,
+      "healthUnread": 0,
+      "secondEventInBlock": 0,
+      "blocks": [
+        26623823
+      ],
+      "kind": "occasional manual actor",
+      "reasons": [
+        "only 1 event in the window",
+        "never a second event in one block"
+      ]
+    },
+    {
+      "address": "0xaa8931c0c59901ff39fa6c9a2e046dbc31907b4b",
+      "events": 1,
+      "pricedEvents": 1,
+      "collateralAssets": {
+        "WETH": 1
+      },
+      "debtAssets": {
+        "WETH": 1
+      },
+      "smallestDebtUsd": 279.1503085564996,
+      "medianDebtUsd": 279.1503085564996,
+      "largestDebtUsd": 279.1503085564996,
+      "medianGas": 334531,
+      "medianTipGwei": 0,
+      "medianGasCostUsd": 0.03936857029797104,
+      "bonusRate": 0.040000000000000015,
+      "breakEvenDebtUsd": 0.9842142574492757,
+      "impliedFloorUsd": 279.1503085564996,
+      "netPerEventUsd": {
+        "n": 1,
+        "min": 11.12664377196202,
+        "median": 11.12664377196202,
+        "max": 11.12664377196202,
+        "p10": 11.12664377196202,
+        "p90": 11.12664377196202
+      },
+      "crossingInOwnBlock": 1,
+      "alreadyLiquidatable": 0,
+      "healthUnread": 0,
+      "secondEventInBlock": 0,
+      "blocks": [
+        26625038
+      ],
+      "kind": "occasional manual actor",
+      "reasons": [
+        "only 1 event in the window",
+        "never a second event in one block"
+      ]
+    }
+  ],
+  "skipped": {
+    "positionsSeen": 28,
+    "positionsRead": 28,
+    "leftLiquidatableInBlock": 0,
+    "positionsReadAtEnd": 28,
+    "leftLiquidatableAtWindowEnd": 0,
+    "rows": [
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xa299831a61951249e46c5d0da21b86fbb5a94af7",
+        "user": "0xa299831a61951249e46c5d0da21b86fbb5a94af7",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596580,
+        "takenBy": [
+          "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x4b9e2a507cc8c21420e43db9ca368c54c90d6329",
+        "user": "0x4b9e2a507cc8c21420e43db9ca368c54c90d6329",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596580,
+        "takenBy": [
+          "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0x5b46bb843519b44f22cbe81880c727510ad19a1f",
+        "user": "0x5b46bb843519b44f22cbe81880c727510ad19a1f",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596580,
+        "takenBy": [
+          "0x6f33a527d716e034f0631d8e9ecf85df091386ac"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0xb6c54b816fde243a9ddf36346b54bd8575a67144",
+        "user": "0xb6c54b816fde243a9ddf36346b54bd8575a67144",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596580,
+        "takenBy": [
+          "0x6f33a527d716e034f0631d8e9ecf85df091386ac"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xe43e2a834f13b67e93b71a1c3305dff1320f834f",
+        "user": "0xe43e2a834f13b67e93b71a1c3305dff1320f834f",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 20.006097163602774,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 19.958533126466552,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596642,
+        "takenBy": [
+          "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x09d9c39fbb852f88dad1569a8cd9140c37c021a7",
+        "user": "0x09d9c39fbb852f88dad1569a8cd9140c37c021a7",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596642,
+        "takenBy": [
+          "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xa0e3233b146948728f0018f2e78f57dbd2a032e1",
+        "user": "0xa0e3233b146948728f0018f2e78f57dbd2a032e1",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596642,
+        "takenBy": [
+          "0xeb08144eb947211571b729b25be4846e6a251e42"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0x9eb42993fde01360464ec8bda0a65061173b98c6",
+        "user": "0x9eb42993fde01360464ec8bda0a65061173b98c6",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596642,
+        "takenBy": [
+          "0x6f33a527d716e034f0631d8e9ecf85df091386ac"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0x071a68435ef71bda7e1bbf9635d8bc18dabbe962",
+        "user": "0x071a68435ef71bda7e1bbf9635d8bc18dabbe962",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596642,
+        "takenBy": [
+          "0x6f33a527d716e034f0631d8e9ecf85df091386ac"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0xf4da47d5aa4bbb0734d1fee4fe41b8c45c60515b",
+        "user": "0xf4da47d5aa4bbb0734d1fee4fe41b8c45c60515b",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26596642,
+        "takenBy": [
+          "0xeb08144eb947211571b729b25be4846e6a251e42"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x0f6181c35a3f07ed4eaaf20df7e4b62b968013a2",
+        "user": "0x0f6181c35a3f07ed4eaaf20df7e4b62b968013a2",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 4.736472405484051,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26597049,
+        "takenBy": [
+          "0x4a00d2e63732932d00f3005c006141fe85000000"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x07e4c2d6c318f12691bd738f953072cd14fa823d",
+        "user": "0x07e4c2d6c318f12691bd738f953072cd14fa823d",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26597659,
+        "takenBy": [
+          "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x6e11afd1f43f2714414d8bbf82b880e60ac81c1d",
+        "user": "0x6e11afd1f43f2714414d8bbf82b880e60ac81c1d",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26597659,
+        "takenBy": [
+          "0xeb08144eb947211571b729b25be4846e6a251e42"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0x96c46109b977afb5aee5bd4c428dc254d2953796",
+        "user": "0x96c46109b977afb5aee5bd4c428dc254d2953796",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26597659,
+        "takenBy": [
+          "0x6f33a527d716e034f0631d8e9ecf85df091386ac"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x5ac88d99758acdc8d7149c58c42dfbe2f6ee91a5",
+        "user": "0x5ac88d99758acdc8d7149c58c42dfbe2f6ee91a5",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 2,
+        "hfAfterOwnBlock": 1.1072329348803518,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.0500882423469216,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26598530,
+        "takenBy": [
+          "0x39a4fda04c343e849114f62d1547087426e5e997"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x2ebef27dadb3600b5da34e7317d1984b44252cb2",
+        "user": "0x2ebef27dadb3600b5da34e7317d1984b44252cb2",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26604335,
+        "takenBy": [
+          "0x00acd5005200e7009beb000000e35e1e002b5565"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xd4132a9710acd83dc0fe5837329dc14ecda0abcc",
+        "user": "0xd4132a9710acd83dc0fe5837329dc14ecda0abcc",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26604337,
+        "takenBy": [
+          "0xeb08144eb947211571b729b25be4846e6a251e42"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0x38e16b674478a5b9b2aebb3bdf7325c050d79c7e",
+        "user": "0x38e16b674478a5b9b2aebb3bdf7325c050d79c7e",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26604337,
+        "takenBy": [
+          "0xeb08144eb947211571b729b25be4846e6a251e42"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xe85d9b9c59c21b18adda8355ad971a397dd9f67d",
+        "user": "0xe85d9b9c59c21b18adda8355ad971a397dd9f67d",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26605579,
+        "takenBy": [
+          "0x00acd5005200e7009beb000000e35e1e002b5565"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x901bd9ef18da00b43985b608ee831a79c4070c30",
+        "user": "0x901bd9ef18da00b43985b608ee831a79c4070c30",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 2,
+        "hfAfterOwnBlock": 1.117926131081252,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.1486285486711947,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26607641,
+        "takenBy": [
+          "0x39a4fda04c343e849114f62d1547087426e5e997"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x187a2f53544271d0b81f4b59449e036e36b80c9d",
+        "user": "0x187a2f53544271d0b81f4b59449e036e36b80c9d",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 2,
+        "hfAfterOwnBlock": 1.1177999708427215,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.1621863623561828,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26607735,
+        "takenBy": [
+          "0x2f58c31578c6d8cd481d2e49a8e511d42ee54992"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x4c88841a3fa69a73560a7cfb2212fec10d27ccf2",
+        "user": "0x4c88841a3fa69a73560a7cfb2212fec10d27ccf2",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26609295,
+        "takenBy": [
+          "0x00acd5005200e7009beb000000e35e1e002b5565"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x3c8442e407a0eb50e113a884f586b0003bade711",
+        "user": "0x3c8442e407a0eb50e113a884f586b0003bade711",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26609977,
+        "takenBy": [
+          "0x00acd5005200e7009beb000000e35e1e002b5565"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xea80638d865ac0a1737a3fc546ce780ad266a912",
+        "user": "0xea80638d865ac0a1737a3fc546ce780ad266a912",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 3,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26625038,
+        "takenBy": [
+          "0x1f2f10d1c40777ae1da742455c65828ff36df387",
+          "0x50d5a61268c2b5721b49f33d57d04e65fffc5783",
+          "0xaa8931c0c59901ff39fa6c9a2e046dbc31907b4b"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x5b0f43aa578f4a82530a1f4299c9e537b83d38ea",
+        "user": "0x5b0f43aa578f4a82530a1f4299c9e537b83d38ea",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26625005,
+        "takenBy": [
+          "0xeb08144eb947211571b729b25be4846e6a251e42"
+        ]
+      },
+      {
+        "key": "0x4e033931ad43597d96d6bcc25c280717730b58b1:0x9138aa3d53d947675a29fe24e650c4235c8d43d5",
+        "user": "0x9138aa3d53d947675a29fe24e650c4235c8d43d5",
+        "pool": "0x4e033931ad43597d96d6bcc25c280717730b58b1",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26625005,
+        "takenBy": [
+          "0xeb08144eb947211571b729b25be4846e6a251e42"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x361421b3ecf68048ab3f965004f36ef731f338c0",
+        "user": "0x361421b3ecf68048ab3f965004f36ef731f338c0",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26625230,
+        "takenBy": [
+          "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab"
+        ]
+      },
+      {
+        "key": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x9956620dbdf242fd2a31dc2a22c2fd3152922aeb",
+        "user": "0x9956620dbdf242fd2a31dc2a22c2fd3152922aeb",
+        "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+        "events": 1,
+        "hfAfterOwnBlock": 1.157920892373162e+59,
+        "leftLiquidatableInBlock": false,
+        "hfAtWindowEnd": 1.157920892373162e+59,
+        "leftLiquidatableAtWindowEnd": false,
+        "lastBlock": 26625230,
+        "takenBy": [
+          "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab"
+        ]
+      }
+    ],
+    "notMeasured": {
+      "what": "liquidatable positions that were never touched and never borrowed-into an event",
+      "why": "Aave V3 exposes no borrower list on chain. A read-only RPC cannot enumerate the pool borrowers, so a position that was liquidatable and ignored is invisible here.",
+      "command": "needs an indexer (for example a subgraph query for borrowers per reserve); no eth_getLogs or eth_call answers it"
+    }
+  },
+  "hypotheses": [
+    {
+      "id": "latency-3f7e75",
+      "rival": "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab",
+      "kind": "latency",
+      "title": "0x3f7e…f3ab, 0xeb08…1e42 and 0x6f33…86ac never fire in the block the position crosses",
+      "predicts": "In the next window none of these 3 liquidators fires in the block a position crosses. One of them doing it kills the hypothesis.",
+      "evidence": "11 events in the window were taken in the block a position crossed; none of these 3 rivals took one.",
+      "n": 11,
+      "usdPerMonth": 303.1448595366979,
+      "medianNetUsd": 3.6744831458993685,
+      "assumptions": [
+        "crossing = health factor >= 1.00 at block-1 and liquidatable at the liquidation block",
+        "capital assumed free"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` and check all 3 addresses",
+      "smallSample": false,
+      "worth": true,
+      "rivals": [
+        "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab",
+        "0xeb08144eb947211571b729b25be4846e6a251e42",
+        "0x6f33a527d716e034f0631d8e9ecf85df091386ac"
+      ]
+    },
+    {
+      "id": "asset-6f33a5-WBTC",
+      "rival": "0x6f33a527d716e034f0631d8e9ecf85df091386ac",
+      "kind": "asset",
+      "assetName": "WBTC",
+      "title": "0x6f33…86ac, 0x2f58…4992, 0x1f2f…f387, 0x4a00…0000, 0x50d5…5783 and 0xaa89…7b4b have never taken WBTC collateral",
+      "predicts": "In the next window none of these 6 liquidators takes WBTC collateral. One of them doing it kills the hypothesis.",
+      "evidence": "6 events in the window seized WBTC; none of these 6 rivals took one.",
+      "n": 6,
+      "usdPerMonth": 23.43741956292715,
+      "medianNetUsd": 0.5208315458428255,
+      "assumptions": [
+        "the collateral asset is the seized asset in the event",
+        "capital assumed free"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` and check all 6 addresses",
+      "smallSample": true,
+      "worth": true,
+      "rivals": [
+        "0x6f33a527d716e034f0631d8e9ecf85df091386ac",
+        "0x2f58c31578c6d8cd481d2e49a8e511d42ee54992",
+        "0x1f2f10d1c40777ae1da742455c65828ff36df387",
+        "0x4a00d2e63732932d00f3005c006141fe85000000",
+        "0x50d5a61268c2b5721b49f33d57d04e65fffc5783",
+        "0xaa8931c0c59901ff39fa6c9a2e046dbc31907b4b"
+      ]
+    },
+    {
+      "id": "asset-3f7e75-USDT",
+      "rival": "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab",
+      "kind": "asset",
+      "assetName": "USDT",
+      "title": "0x3f7e…f3ab, 0xeb08…1e42, 0x6f33…86ac, 0x39a4…e997, 0x2f58…4992, 0x1f2f…f387, 0x4a00…0000, 0x50d5…5783 and 0xaa89…7b4b have never taken USDT collateral",
+      "predicts": "In the next window none of these 9 liquidators takes USDT collateral. One of them doing it kills the hypothesis.",
+      "evidence": "2 events in the window seized USDT; none of these 9 rivals took one.",
+      "n": 2,
+      "usdPerMonth": 0.18203540347730135,
+      "medianNetUsd": 0.012135693565153424,
+      "assumptions": [
+        "the collateral asset is the seized asset in the event",
+        "capital assumed free"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` and check all 9 addresses",
+      "smallSample": true,
+      "worth": true,
+      "rivals": [
+        "0x3f7e751cb8dcd2819094a9b839661b1e5aacf3ab",
+        "0xeb08144eb947211571b729b25be4846e6a251e42",
+        "0x6f33a527d716e034f0631d8e9ecf85df091386ac",
+        "0x39a4fda04c343e849114f62d1547087426e5e997",
+        "0x2f58c31578c6d8cd481d2e49a8e511d42ee54992",
+        "0x1f2f10d1c40777ae1da742455c65828ff36df387",
+        "0x4a00d2e63732932d00f3005c006141fe85000000",
+        "0x50d5a61268c2b5721b49f33d57d04e65fffc5783",
+        "0xaa8931c0c59901ff39fa6c9a2e046dbc31907b4b"
+      ]
+    },
+    {
+      "id": "floor-aa8931",
+      "rival": "0xaa8931c0c59901ff39fa6c9a2e046dbc31907b4b",
+      "kind": "floor",
+      "title": "0xaa89…7b4b does not take events under $279.15",
+      "predicts": "In the next window this liquidator takes 0 events with debt under $279.15. One event under it kills the hypothesis.",
+      "evidence": "27 of 32 priced events in the window are under its floor of $279.15; 1 event in the window, smallest $279.15, median gas $0.0394.",
+      "n": 27,
+      "usdPerMonth": -76.25346616025048,
+      "medianNetUsd": -0.37656032671728634,
+      "assumptions": [
+        "net = realised bonus 4% of debt minus gas, capital assumed free",
+        "rate = 27 events in 4 days"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` tomorrow and check 0xaa89…7b4b has 0 events under $279.15",
+      "smallSample": false,
+      "worth": false,
+      "rivals": [
+        "0xaa8931c0c59901ff39fa6c9a2e046dbc31907b4b"
+      ]
+    },
+    {
+      "id": "floor-1f2f10",
+      "rival": "0x1f2f10d1c40777ae1da742455c65828ff36df387",
+      "kind": "floor",
+      "title": "0x1f2f…f387 does not take events under $278.04",
+      "predicts": "In the next window this liquidator takes 0 events with debt under $278.04. One event under it kills the hypothesis.",
+      "evidence": "26 of 32 priced events in the window are under its floor of $278.04; 1 event in the window, smallest $278.04, median gas $11.1215.",
+      "n": 26,
+      "usdPerMonth": -93.3167374688809,
+      "medianNetUsd": -0.4785473716352867,
+      "assumptions": [
+        "net = realised bonus 4% of debt minus gas, capital assumed free",
+        "rate = 26 events in 4 days"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` tomorrow and check 0x1f2f…f387 has 0 events under $278.04",
+      "smallSample": false,
+      "worth": false,
+      "rivals": [
+        "0x1f2f10d1c40777ae1da742455c65828ff36df387"
+      ]
+    },
+    {
+      "id": "floor-39a4fd",
+      "rival": "0x39a4fda04c343e849114f62d1547087426e5e997",
+      "kind": "floor",
+      "title": "0x39a4…e997 does not take events under $53.51",
+      "predicts": "In the next window this liquidator takes 0 events with debt under $53.51. One event under it kills the hypothesis.",
+      "evidence": "23 of 32 priced events in the window are under its floor of $53.51; 4 events in the window, smallest $53.51, median gas $0.7099.",
+      "n": 23,
+      "usdPerMonth": -101.1427477421337,
+      "medianNetUsd": -0.5863347695196156,
+      "assumptions": [
+        "net = realised bonus 5.27% of debt minus gas, capital assumed free",
+        "rate = 23 events in 4 days"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` tomorrow and check 0x39a4…e997 has 0 events under $53.51",
+      "smallSample": false,
+      "worth": false,
+      "rivals": [
+        "0x39a4fda04c343e849114f62d1547087426e5e997"
+      ]
+    },
+    {
+      "id": "floor-2f58c3",
+      "rival": "0x2f58c31578c6d8cd481d2e49a8e511d42ee54992",
+      "kind": "floor",
+      "title": "0x2f58…4992 does not take events under $196.04",
+      "predicts": "In the next window this liquidator takes 0 events with debt under $196.04. One event under it kills the hypothesis.",
+      "evidence": "25 of 32 priced events in the window are under its floor of $196.04; 2 events in the window, smallest $196.04, median gas $0.7132.",
+      "n": 25,
+      "usdPerMonth": -108.85020310374132,
+      "medianNetUsd": -0.5805344165532871,
+      "assumptions": [
+        "net = realised bonus 8.4% of debt minus gas, capital assumed free",
+        "rate = 25 events in 4 days"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` tomorrow and check 0x2f58…4992 has 0 events under $196.04",
+      "smallSample": false,
+      "worth": false,
+      "rivals": [
+        "0x2f58c31578c6d8cd481d2e49a8e511d42ee54992"
+      ]
+    },
+    {
+      "id": "floor-4a00d2",
+      "rival": "0x4a00d2e63732932d00f3005c006141fe85000000",
+      "kind": "floor",
+      "title": "0x4a00…0000 does not take events under $2.35",
+      "predicts": "In the next window this liquidator takes 0 events with debt under $2.35. One event under it kills the hypothesis.",
+      "evidence": "20 of 32 priced events in the window are under its floor of $2.35; 1 event in the window, smallest $2.35, median gas $0.0906.",
+      "n": 20,
+      "usdPerMonth": -259.9189878236175,
+      "medianNetUsd": -1.73279325215745,
+      "assumptions": [
+        "net = realised bonus 4.02% of debt minus gas, capital assumed free",
+        "rate = 20 events in 4 days"
+      ],
+      "test": "run `node src/cli.js rivals --chain ethereum --days 1` tomorrow and check 0x4a00…0000 has 0 events under $2.35",
+      "smallSample": false,
+      "worth": false,
+      "rivals": [
+        "0x4a00d2e63732932d00f3005c006141fe85000000"
+      ]
+    }
+  ],
+  "failures": [],
+  "prices": {
+    "eth_usd": 1472.4370146215613,
+    "source": "Uniswap V3 WETH/USDC 0.05% on Ethereum mainnet",
+    "errors": []
+  },
+  "eventsFile": "/workspace/chats/9f927834ed973ceea1210863/honeycomb-research/data/rivals/ethereum-26596440-26625239.jsonl",
+  "eventsFileDisplay": "data/rivals/ethereum-26596440-26625239.jsonl",
+  "resultFile": "/workspace/chats/9f927834ed973ceea1210863/honeycomb-research/data/rivals/ethereum-26596440-26625239.json",
+  "mdFile": null
+}
