@@ -10,7 +10,7 @@
 
 import { selector } from './keccak.js';
 import { nowIso } from './db.js';
-import { median, percentile, round } from './stats.js';
+import { round } from './stats.js';
 
 const Q96 = 2 ** 96;
 const SEL = {
@@ -205,20 +205,4 @@ export async function simulatePlans(ctx) {
     }
   }
   return out;
-}
-
-export function planStats(db, planId) {
-  const rows = db.prepare('SELECT * FROM plan_samples WHERE plan_id = ? ORDER BY block').all(planId);
-  if (rows.length === 0) return null;
-  const nets = rows.map((r) => r.net_usd);
-  return {
-    n: rows.length,
-    p10: percentile(nets, 10),
-    median: median(nets),
-    p90: percentile(nets, 90),
-    wins: nets.filter((n) => n > 0).length,
-    window: `blocks ${rows[0].block}-${rows.at(-1).block}`,
-    source: 'Base eth_call slot0+liquidity at each sampled block',
-    bound: `p10 ${round(percentile(nets, 10), 4)} .. p90 ${round(percentile(nets, 90), 4)} usd`,
-  };
 }

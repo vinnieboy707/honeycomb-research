@@ -36,7 +36,3 @@ export function show(m, format = (x) => String(x)) {
   const v = format(m.value);
   return `${v} (n=${m.n}, ${m.window}, ${m.source}, ${m.bound})`;
 }
-
-export function short(m, format = (x) => String(x)) {
-  return m && m.ok ? format(m.value) : 'refused';
-}

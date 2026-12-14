@@ -12,12 +12,6 @@ export function percentile(values, p) {
   return v[idx];
 }
 
-export function mean(values) {
-  const v = values.filter((x) => Number.isFinite(x));
-  if (v.length === 0) return null;
-  return v.reduce((a, b) => a + b, 0) / v.length;
-}
-
 export function round(n, digits = 4) {
   if (!Number.isFinite(n)) return null;
   const f = 10 ** digits;

@@ -87,22 +87,6 @@ export function setJson(db, key, obj) {
   kvSet(db, key, JSON.stringify(obj));
 }
 
-export function tx(db, fn) {
-  db.exec('BEGIN');
-  try {
-    const out = fn();
-    db.exec('COMMIT');
-    return out;
-  } catch (err) {
-    try {
-      db.exec('ROLLBACK');
-    } catch {
-      /* ignore */
-    }
-    throw err;
-  }
-}
-
 export function addSample(db, { hypothesisId, metric, value, unit = null, chain = null, block = null, meta = null, at = nowIso() }) {
   if (!Number.isFinite(value)) return null;
   return db.prepare('INSERT INTO samples (hypothesis_id, metric, value, unit, chain, block, at, meta_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -137,11 +121,6 @@ export function upsertEvent(db, e) {
 export function eventsFor(db, { venue = null, sinceBlock = 0 } = {}) {
   if (venue) return db.prepare('SELECT * FROM venue_events WHERE venue = ? AND block >= ? ORDER BY block').all(venue, sinceBlock);
   return db.prepare('SELECT * FROM venue_events WHERE block >= ? ORDER BY block').all(sinceBlock);
-}
-
-export function recordRun(db, run) {
-  return db.prepare('INSERT INTO runs (hypothesis_id, started_at, finished_at, status, metric, value, unit, sample_count, detail_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(run.hypothesisId, run.startedAt, run.finishedAt, run.status, run.metric ?? null, run.value ?? null, run.unit ?? null, run.sampleCount ?? 0, run.detail ? JSON.stringify(run.detail) : null);
 }
 
 export function closeDb(db) {

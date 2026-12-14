@@ -12,8 +12,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nowIso } from './db.js';
 
-export const MEASURED_FIELDS = ['n', 'window', 'source', 'bound'];
-
 export function statsPath(ctx) {
   return path.join(ctx.config.dataDir, 'stats.json');
 }
@@ -285,10 +283,4 @@ export function loadSnapshot(ctx) {
   } catch {
     return null;
   }
-}
-
-export function lastStatsSummary(ctx) {
-  const snap = loadSnapshot(ctx);
-  if (!snap) return null;
-  return { ...snap };
 }

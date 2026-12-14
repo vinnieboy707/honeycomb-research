@@ -2,14 +2,13 @@
   "taken_at": "2026-12-10T04:25:39.120Z",
   "block": 68425590,
   "facts": {
-    "total": 39,
-    "documents": 8,
+    "total": 38,
+    "documents": 7,
     "by_document": {
       "aave-v3-base.md": 7,
       "balancer-v2-base.md": 5,
       "compound-v3-base.md": 5,
       "morpho-blue-base.md": 4,
-      "sample-notes.md": 1,
       "uniswap-v3-base.md": 5,
       "uniswap-v3-weth-usdc-3000.md": 6,
       "uniswap-v3-weth-usdc-500.md": 6

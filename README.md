@@ -52,7 +52,7 @@ Add a document to `docs/reference/` or the inbox, and the next cycle registers w
 
 ## Caps and floors
 
-All in `.env` (defaults in `src/config.js`):
+All in `.env` (defaults in `src/config.js`). `src/config.js` reads `.env` from the repo root itself, so a plain `node src/cli.js report` honours it as well as systemd:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -69,7 +69,7 @@ A price is never invented. Stablecoins are priced at $1.00 and labelled as such.
 ## Files
 
 ```
-src/cli.js              entry point: init, cycle, run, ingest, report, serve, facts, plans
+src/cli.js              entry point: init, cycle, run, ingest, report, serve, facts, plans, stats, backlog, help
 src/run.js              long-lived loop, persisted schedule, SIGTERM handling
 src/cycle.js            one cycle: ingest -> facts -> compose -> simulate -> rank -> report
 src/facts.js            fact registry: extraction, quotes, lookup, summary
@@ -85,9 +85,16 @@ src/venues.js           Aave V3, Morpho Blue, Compound III decoders
 src/prices.js           WETH price from a real pool, stablecoins at $1
 src/hypotheses.js       the legacy numeric probes, including the corrected DEX net
 src/report.js           phone page, JSON state, narrow text summary
+src/statsnap.js         one history row and one snapshot per report; the gate's comparison
+src/docs/claims.js      document text to claims; text is data, never an instruction
+src/docs/extract.js     text from md/txt/rst/pdf
+src/docs/inbox.js       read an inbox document once (content hash)
 docs/reference/*.md     the documents the registry is built from
 data/backlog.sample.json  seed backlog
 data/baseline.json        his measured numbers, kept as the starting point
+data/stats.json           the last committed reading the gate compares against
+scripts/test-run.js     runs the suite and records the test count
+scripts/check-stats.js  the regression gate: data/stats.json against what the loop holds now
 deploy/honeycomb-research.service  systemd unit
 test/                   offline tests with a mocked RPC
 ```
@@ -146,11 +153,15 @@ node src/cli.js serve     serve the page on port 8090
 
 Free ntfy topic `chenzo-keeper-7f3a91bd`. One alert when a plan first survives, with the dollars and the funding ask. No account, no key. Set `RESEARCH_ALERTS=false` to keep it local.
 
-## Tests
+## Tests and the gate
 
 ```
-npm test
+npm test            # the offline suite; records the passing count in data/test-count.json
+npm run check:stats # compares data/stats.json with what this database holds now
+npm run check       # both, in that order
 ```
+
+`npm run check` is the gate. `check:stats` prints one PASS or FAIL line per rule with the two numbers it compared, and exits non-zero on any regression. On a clone where no cycle has run yet it prints `PASS no local readings yet` and compares nothing, because there is nothing to compare.
 
 The tests mock the RPC endpoint, so they run offline: keccak vectors and derived topics, the 2,000-block log window, the cache, the read-only allowlist, the RPC budget, schema idempotence, doc and PDF ingestion, fact extraction with quotes, plan composition with fact ids, blocked plans naming their missing fact, the 30-sample stopping rule, the Uniswap V3 swap maths and slippage, the 9.23 bps gap coming out negative, the measurement refusal, the corrected DEX net, the relabel migration, and HTML escaping.
 

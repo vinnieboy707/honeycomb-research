@@ -155,10 +155,6 @@ export function rankedPlans(db) {
       usd_per_month DESC, samples DESC`).all();
 }
 
-export function planById(db, id) {
-  return db.prepare('SELECT * FROM plans WHERE id = ?').get(id) ?? null;
-}
-
 // Rank and stop. A plan needs 30 samples and a positive median net after every
 // fee and gas before it gets a plan file and a funding ask.
 export function evaluatePlans(ctx) {

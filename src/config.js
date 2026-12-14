@@ -4,6 +4,27 @@ import { fileURLToPath } from 'node:url';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// Read .env from the repo root, the same file systemd loads through
+// EnvironmentFile, so `node src/cli.js report` honours it too. A value already
+// in the environment wins; a missing file changes nothing.
+function loadEnvFile(file = path.join(root, '.env')) {
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return;
+  }
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!m) continue;
+    const quoted = /^(['"]).*\1$/.test(m[2]);
+    const value = quoted ? m[2].slice(1, -1) : m[2];
+    if (process.env[m[1]] === undefined) process.env[m[1]] = value;
+  }
+}
+
+loadEnvFile();
+
 function str(name, fallback) {
   const v = process.env[name];
   return v === undefined || v.trim() === '' ? fallback : v.trim();
@@ -114,10 +135,4 @@ export function ensureDirs(cfg = config) {
   for (const p of [cfg.dataDir, path.dirname(cfg.dbPath), path.dirname(cfg.reportPath), cfg.findingsDir, cfg.inboxDir]) {
     fs.mkdirSync(p, { recursive: true });
   }
-}
-
-export function chainByKey(cfg, key) {
-  const c = cfg.chains[key];
-  if (!c) throw new Error(`unknown chain: ${key}`);
-  return c;
 }

@@ -22,9 +22,12 @@ try {
   ctx.baseFeeGwei = last?.base_fee_gwei ?? null;
   const cur = buildSnapshot(ctx, collectState(ctx));
   const cycles = db.prepare('SELECT COUNT(*) AS n FROM cycles').get().n;
-  if (cycles === 0 && (cur.facts.total ?? 0) === 0) {
-    // A fresh clone has no database yet: that is not a regression.
-    console.log(`PASS no local readings yet: 0 facts now vs ${base.facts.total} in data/stats.json, run one cycle first`);
+  const samples = db.prepare('SELECT COUNT(*) AS n FROM plan_samples').get().n;
+  if (cycles === 0 && samples === 0) {
+    // No cycle has measured anything in this database yet, so there is nothing
+    // to compare: a fresh clone is not a regression. Registering the reference
+    // documents on its own (node src/cli.js facts) must not fail the gate.
+    console.log(`PASS no local readings yet: 0 plan samples now vs ${(base.plans ?? []).length} plans and ${base.facts.total} facts in data/stats.json, run one cycle first`);
     process.exitCode = 0;
     process.exit(0);
   }

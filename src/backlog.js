@@ -45,12 +45,6 @@ export function seedBaseline(db, file = BASELINE_FILE) {
   }
 }
 
-export function pickNext(db) {
-  const open = db.prepare("SELECT * FROM hypotheses WHERE status = 'open' ORDER BY priority ASC, created_at ASC LIMIT 1").get();
-  if (open) return open;
-  return db.prepare("SELECT * FROM hypotheses WHERE status = 'collecting' ORDER BY priority ASC, updated_at ASC LIMIT 1").get() ?? null;
-}
-
 export function rankedBacklog(db) {
   return db.prepare(`SELECT * FROM hypotheses
     ORDER BY CASE status

@@ -14,21 +14,6 @@ import { extractText } from './docs/extract.js';
 import { sanitizeText } from './docs/claims.js';
 
 export const DOCS_DIR = path.join(root, 'docs', 'reference');
-export const FACT_KINDS = [
-  'chain_id', 'address', 'function', 'fee_bps', 'decimals', 'auth', 'cooldown', 'borrow_limit', 'oracle',
-];
-
-export const KIND_LABEL = {
-  chain_id: 'chain id',
-  address: 'address',
-  function: 'function',
-  fee_bps: 'fee (bps)',
-  decimals: 'decimals',
-  auth: 'auth',
-  cooldown: 'cooldown',
-  borrow_limit: 'borrow limit',
-  oracle: 'oracle',
-};
 
 const VENUE_WORDS = [
   ['aave', 'aave-v3'],

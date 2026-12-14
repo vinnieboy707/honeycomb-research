@@ -4,7 +4,7 @@
 import { baseVenues } from './venues.js';
 import { upsertEvent, kvNum, kvSet, nowIso } from './db.js';
 import { BudgetExceeded, RpcError, fromHex } from './rpc.js';
-import { median, percentile, usd } from './stats.js';
+import { median, percentile } from './stats.js';
 
 export function blocksPerDay(config, chainKey) {
   const bs = config.chains[chainKey]?.blockSeconds ?? 2;
@@ -162,11 +162,4 @@ export async function ingestAll(ctx) {
     if (res.newEvents > 0) ctx.log('info', `${venue.key}: ${res.newEvents} new events`);
   }
   return { newEvents, perVenue };
-}
-
-export function describeVenues(ctx) {
-  return baseVenues.map((v) => {
-    const s = venueStats(ctx, v.key);
-    return `${v.label}: ${s.events} events, median bonus ${usd(s.medianBonusUsd)}, ${s.eventsPerWeek?.toFixed(1) ?? 'n/a'}/week`;
-  });
 }

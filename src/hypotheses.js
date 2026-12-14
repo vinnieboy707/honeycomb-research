@@ -7,7 +7,6 @@ import { median, percentile, round } from './stats.js';
 import { baseVenues } from './venues.js';
 import { baseFeeStats, venueStats } from './ingest.js';
 import { addSample, countSamples, kvJson, samplesFor } from './db.js';
-import { evaluateNiche } from './niche.js';
 import { findFact } from './facts.js';
 
 const CHAIN_BPS = {
@@ -335,7 +334,3 @@ export const TESTS = {
     };
   },
 };
-
-export function testFor(key) {
-  return TESTS[key] ?? TESTS.unmeasurable;
-}

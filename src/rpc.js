@@ -44,10 +44,11 @@ export function hexToBigInt(h) {
 }
 
 export class Rpc {
-  constructor({ chain, url, db, budget = { max: Infinity, used: 0 }, fetchImpl = globalThis.fetch, timeoutMs = 15000, gapMs = 0, cache = true }) {
+  constructor({ chain, url, db, budget = { max: Infinity, used: 0 }, fetchImpl = globalThis.fetch, timeoutMs = 15000, gapMs = 0, cache = true, logWindow = 2000 }) {
     this.chain = chain;
     this.url = url;
     this.db = db;
+    this.window = logWindow;
     this.budget = budget;
     this.fetchImpl = fetchImpl;
     this.timeoutMs = timeoutMs;
@@ -146,7 +147,7 @@ export class Rpc {
   }
 
   get logWindow() {
-    return 2000;
+    return this.window;
   }
 
   async blockNumber() {
@@ -197,5 +198,6 @@ export function makeRpc(ctx, chainKey) {
     fetchImpl: ctx.fetchImpl,
     timeoutMs: ctx.config.rpcTimeoutMs,
     gapMs: ctx.config.rpcGapMs,
+    logWindow: ctx.config.logWindowBlocks,
   });
 }

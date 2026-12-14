@@ -5,11 +5,11 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { config, ensureDirs } from './config.js';
-import { closeDb, openDb, kvGet } from './db.js';
+import { closeDb, openDb } from './db.js';
 import { defaultLog, makeContext, runCycle } from './cycle.js';
 import { rankedBacklog, seedBacklog, seedBaseline } from './backlog.js';
 import { ingestInbox } from './docs/inbox.js';
-import { ingestFactDocs, registrySummary, allFacts } from './facts.js';
+import { DOCS_DIR, ingestFactDocs, registrySummary, allFacts } from './facts.js';
 import { composePlans, rankedPlans, evaluatePlans, fundingAsk } from './plans.js';
 import { ingestAll, ingestBlockWindow, baseFeeGweiNow } from './ingest.js';
 import { renderText, writeReport, collectState, whyNoPlans } from './report.js';
@@ -59,7 +59,7 @@ async function main() {
       console.log(`facts: ${summary.facts} from ${summary.docs} documents (${factIngest.facts} new this run)`);
       console.log(`plans composed: ${composed.length}, blocked: ${db.prepare("SELECT COUNT(*) AS n FROM plans WHERE status = 'blocked'").get().n}`);
       console.log(`backlog entries: ${seeded}, docs ingested: ${docs.ingested}, claims: ${docs.claimsAdded}`);
-      console.log(`reference docs: ${'docs/reference'}, inbox: ${config.inboxDir}`);
+      console.log(`reference docs: ${DOCS_DIR}, inbox: ${config.inboxDir}`);
     });
     const report = withDb((db) => writeReport(makeContext({ config, db })));
     console.log(renderText(makeContext({ config, db: openDb(config.dbPath) }), report.state));
@@ -271,5 +271,3 @@ main().catch((err) => {
   defaultLog('error', err.stack ?? err.message);
   process.exitCode = 1;
 });
-
-export { kvGet };
