@@ -4,7 +4,7 @@ A permanent research mindstate for Honeycomb. It runs on `vdizzle` under systemd
 
 Its one objective, in Chenzo's words: plans pre-strategised from the ingested documentation of the API endpoints, the flash loan providers and the venues, orchestrated into contracts configured only from documented facts, simulated and ranked, and only then considered for funding.
 
-It is **research only**: no transactions, no deployments, no keys, no spend.
+It is **research only**: no transactions, no deployments, no wallet keys, no spend. The one key it may hold is `HUB_SUPABASE_KEY`, and it only posts events to the project loop hub (below).
 
 ## The pipeline, in order, every cycle
 
@@ -64,6 +64,22 @@ Pool addresses are from Aave's address book and each one is checked with `eth_ge
 
 On 2026-12-14 one run of four days found 33 events from 10 liquidators with an empty FAILED list; the record is `data/rivals/ethereum-26596440-26625239.jsonl` and the report is `RIVALS.md`.
 
+## The project loop hub
+
+After every cycle the loop tells the hub (the Chronos Supabase project, door `loop_event_write`, project `research`) what is new, then sends one heartbeat. The ntfy alerts are unchanged.
+
+| Event | When | Mode | Idempotency key |
+|---|---|---|---|
+| `finding` | a plan survived and got a `findings` row | `shadow` | `finding:<findings.id>` |
+| `plan` | a plan has a status it has not posted yet | `shadow` | `plan:<plan id>:<status>` |
+| `rival_seen` | each liquidator in the last `rivals` reading | `live` | `rival:<chain>:<from>-<to>:<address>` |
+| `alert` (error) | a cycle failed | `live` | `alert:cycle:<cycles.id>` |
+| `heartbeat` | every cycle | `live` | `heartbeat:cycle:<cycles.id>` |
+
+Every key comes from a row the loop already keeps, so a re-run never stores anything twice; a local list in `kv` (`hub:posted`) only saves the call. At most 50 events a cycle; the rest wait for the next one. A hub that is down never stops the loop.
+
+Off unless `HUB_SUPABASE_URL` and `HUB_SUPABASE_KEY` are both set, in the environment or in `.env` (which systemd also loads). The key is the hub's service key and stays on the owner's machine: it is never logged, never in the report, and never committed. `node src/cli.js hub` posts what is new and one heartbeat without running a cycle, and prints one line.
+
 ## Reference documents it starts with
 
 `docs/reference/` holds the documents the registry is built from, each with a `source:` line:
@@ -110,6 +126,7 @@ src/sql/schema.sql      full schema (deliverable, plain SQL)
 src/rpc.js              read-only JSON-RPC client, 2000-block log window, cache, allowlist
 src/ingest.js           block, base fee and venue log ingestion with a disk cursor
 src/venues.js           Aave V3, Morpho Blue, Compound III decoders
+src/hub.js              the project loop hub: post findings, plans, rivals and a heartbeat after a cycle
 src/rivals.js           the rival miner: log window, one row per event, floors, hypotheses
 RIVALS.md               the per-rival table, the floors and the ranked hypotheses (written by the miner)
 data/rivals/*.jsonl      the raw record: one row per liquidation event
