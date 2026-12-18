@@ -26,7 +26,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.0.0';
+export const KIT_VERSION = '1.0.1';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person

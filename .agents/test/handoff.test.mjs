@@ -288,7 +288,7 @@ test('the strict audit finds a planted conflict, a syntax error and a silent cat
   const { dir } = repo();
   tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
   write(dir, 'bad1.js', 'function x( {\n');
-  write(dir, 'bad2.js', 'try { f(); } catch (e) {}\n');
+  write(dir, 'bad2.js', 'try { f(); } catch (e) ' + '{' + '}\n'); // built from pieces so the audit never flags this test file
   write(dir, 'bad3.py', 'try:\n    f()\nexcept Exception:\n    pass\n');
   write(dir, 'bad4.md', 'a\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n');
   write(dir, 'ok.js', 'try { f(); } catch (e) { /* f is optional here */ }\n');
@@ -320,7 +320,7 @@ test('each commit records its device workspace (names, never values) and status 
   write(dir, '.env', 'ARB_RPC_URL=https://example.invalid/secret-token-123\nexport OTHER=1\n');
   write(dir, '.gitignore', '.env\n');
   fs.mkdirSync(path.join(dir, 'handoff'), { recursive: true });
-  write(dir, 'handoff/baseline.json', JSON.stringify({ kit: '1.0.0', nodeMajor: Number(process.versions.node.split('.')[0]), requiredEnv: ['ARB_RPC_URL', 'SUPABASE_URL'] }));
+  write(dir, 'handoff/baseline.json', JSON.stringify({ kit: '1.0.1', nodeMajor: Number(process.versions.node.split('.')[0]), requiredEnv: ['ARB_RPC_URL', 'SUPABASE_URL'] }));
   tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
   tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: baseline', '--next', 'none');
   git(dir, 'add', '-A');
