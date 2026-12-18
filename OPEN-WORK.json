@@ -11,6 +11,17 @@
       "owner": "claude",
       "progress": [],
       "estimateMin": 10
+    },
+    {
+      "id": "kit-1-0-0-audit-flags-its-own-test-fixture-as-a-",
+      "title": "Kit 1.0.0 audit flags its own test fixture as a silent catch",
+      "state": "open",
+      "opened": "2026-12-18T19:57:13Z",
+      "next": "Kit owner ships kit 1.0.1 with the fixture in .agents/test/handoff.test.mjs line 291 built from pieces (e.g. 'try { f(); } catch (e) ' + '{}'), recopies the byte-identical kit files, then 'node .agents/handoff.mjs audit --all' must print ALL CHECKS PASS (today: 1 silent error, the kit's own test file; no product file flagged). Do not add .agents/test to auditIgnore: that loosens the gate.",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 15
     }
   ]
 }
