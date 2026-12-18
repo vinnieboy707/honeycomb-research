@@ -178,6 +178,27 @@ test('a --no-verify commit is caught by the real pre-push hook against a real re
   assert.match(tool(dir, 'status').out, /carry no Agent\/Device\/Work-Item trailers/);
 });
 
+test('a branch that merges main with commits made without the hooks by someone else can still be pushed', () => {
+  const { dir, origin } = repo();
+  // Someone without the hooks pushes to main from another clone.
+  const other = path.join(path.dirname(dir), 'other');
+  run('git', ['clone', '-q', origin, other], path.dirname(dir));
+  write(other, 'x.js', '1;\n');
+  git(other, 'add', 'x.js');
+  assert.equal(git(other, 'commit', '-q', '-m', 'feat: x without hooks').code, 0);
+  assert.equal(git(other, 'push', '-q', 'origin', 'main').code, 0);
+  // This agent works on a branch, merges main in, and pushes: only its own commits are checked.
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  git(dir, 'checkout', '-q', '-b', 'claude/b');
+  tool(dir, 'note', '--agent', 'claude', '--item', 'none', '--did', 'docs: b', '--next', 'none');
+  assert.equal(git(dir, 'commit', '-q', '-m', 'docs: b').code, 0);
+  assert.equal(git(dir, 'push', '-q', '-u', 'origin', 'claude/b').code, 0);
+  git(dir, 'fetch', '-q', 'origin');
+  assert.equal(git(dir, 'merge', '-q', '--no-edit', 'origin/main').code, 0);
+  const r = git(dir, 'push', 'origin', 'claude/b');
+  assert.equal(r.code, 0, r.out);
+});
+
 test('guard-bash refuses ways around the hooks and allows ordinary commits', () => {
   const { dir } = repo();
   const g = (command) => run(process.execPath, [path.join(dir, '.agents', 'handoff.mjs'), 'guard-bash'], dir, JSON.stringify({ tool_input: { command } }));
@@ -335,17 +356,17 @@ test('each commit records its device workspace (names, never values) and status 
   write(dir, '.env', 'ARB_RPC_URL=https://example.invalid/secret-token-123\nexport OTHER=1\n');
   write(dir, '.gitignore', '.env\n');
   fs.mkdirSync(path.join(dir, 'handoff'), { recursive: true });
-  write(dir, 'handoff/baseline.json', JSON.stringify({ kit: '1.0.3', nodeMajor: Number(process.versions.node.split('.')[0]), requiredEnv: ['ARB_RPC_URL', 'SUPABASE_URL'] }));
+  write(dir, 'handoff/baseline.json', JSON.stringify({ kit: '1.0.4', nodeMajor: Number(process.versions.node.split('.')[0]), requiredEnv: ['ARB_RPC_URL', 'SUPABASE_URL'] }));
   tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
   tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: baseline', '--next', 'none');
   git(dir, 'add', '-A');
   assert.equal(git(dir, 'commit', '-q', '-m', 'chore: baseline').code, 0);
   const entryFile = fs.readdirSync(path.join(dir, 'handoff', 'log')).filter((x) => x.includes('-chenzo-vdizzle-')).sort().pop();
   const raw = fs.readFileSync(path.join(dir, 'handoff', 'log', entryFile), 'utf8');
-  assert.match(raw, /^- workspace: v1\.0\.0 · kit 1\.0\.3 · node v\d+.* · hooks on · env ARB_RPC_URL,OTHER$/m);
+  assert.match(raw, /^- workspace: v1\.0\.0 · kit 1\.0\.4 · node v\d+.* · hooks on · env ARB_RPC_URL,OTHER$/m);
   assert.doesNotMatch(raw, /secret-token-123|example\.invalid/);
   assert.ok(!fs.existsSync(path.join(dir, 'handoff', 'devices')), 'no shared per-device file that two branches could both edit');
   const st = run(process.execPath, [path.join(dir, '.agents', 'handoff.mjs'), 'status'], dir);
-  assert.match(st.out, /vdizzle · \d{4}-.* · chenzo · main · v1\.0\.0 · kit 1\.0\.3/);
+  assert.match(st.out, /vdizzle · \d{4}-.* · chenzo · main · v1\.0\.0 · kit 1\.0\.4/);
   assert.match(st.out, /drifts from handoff\/baseline\.json: env names missing: SUPABASE_URL/);
 });
