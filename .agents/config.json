@@ -5,7 +5,11 @@
   "gates": [
     { "name": "tests", "run": "npm test" },
     { "name": "stats-regression", "run": "npm run check:stats" },
-    { "name": "handoff-kit-tests", "run": "node --test .agents/test/handoff.test.mjs" }
+    { "name": "handoff-kit-tests", "run": "node --test .agents/test/handoff.test.mjs" },
+    { "name": "lint", "run": "npx -y eslint@10.1.0 --max-warnings 0 ." },
+    { "name": "type-check", "run": "npx -y -p typescript@6.0.2 tsc --noEmit -p jsconfig.json" },
+    { "name": "coverage", "run": "node --test --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=90 test/*.test.js" },
+    { "name": "dependency-audit", "run": "npm audit --audit-level=high" }
   ],
   "protocolStart": "b8db482a28fa3d31fe5a595112d100446f859bdc"
 }
