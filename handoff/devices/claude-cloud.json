@@ -1,0 +1,15 @@
+{
+  "device": "claude-cloud",
+  "lastAgent": "claude",
+  "lastSeen": "2026-12-18T19:56:25Z",
+  "workspace": "honeycomb-research",
+  "branch": "claude/handoff-protocol",
+  "commit": "b8db482a28fa3d31fe5a595112d100446f859bdc",
+  "version": "1.0.0",
+  "kit": "1.0.0",
+  "platform": "linux",
+  "node": "v22.24.0",
+  "python": "Python 3.13.18",
+  "hooks": true,
+  "envNames": []
+}

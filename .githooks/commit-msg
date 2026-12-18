@@ -1,0 +1,3 @@
+#!/bin/sh
+# Shared handoff hook (Claude + Freebuff). Installed by: node .agents/handoff.mjs start --agent <you>
+exec node "$(git rev-parse --show-toplevel)/.agents/handoff.mjs" commit-msg "$1"

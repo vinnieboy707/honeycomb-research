@@ -1,0 +1,34 @@
+<!-- handoff-protocol:start (kit 1.0.0) — keep this block first in AGENTS.md; every agent reads it before anything else -->
+## 0. Shared handoff — every agent, every session (Claude sessions, Freebuff, Chenzo)
+
+This repository is worked by more than one agent. These rules stop two agents doing the same task twice. The git
+hooks enforce them; `--no-verify` is forbidden and is caught again at push and at release.
+
+**Start of session (once per clone):**
+`node .agents/handoff.mjs start --agent <claude|freebuff|chenzo> --device <name>`
+installs the hooks and prints the board: which items are claimed, which are free, the last handoff entries, and any
+commit made without the hooks. Device is a plain name for the machine (`vdizzle`, `H8S8`, `EJCZ`, `oracle-vm`,
+`claude-cloud`, `freebuff-cloud`); on a Chronos device use its pairing code from `chronos device`. Never an IP or a place.
+
+**Before work:** take one item and only one.
+`node .agents/handoff.mjs claim <item> --agent <you>` — refused if another agent holds it. Commit and push the claim at
+once so the others see it. No item for the work? `node .agents/handoff.mjs add "<title>" --next "<next>" --agent <you>`.
+If you also work from another queue (Freebuff's `queue_rows`, a Claude channel task), the claim here is the one that
+counts for this repository.
+
+**Every commit:** one handoff entry, written before `git commit`:
+`node .agents/handoff.mjs note --agent <you> --item <id|none> --did "<what changed>" --next "<exact next action>" [--docs "<docs updated>"] [--verify "<command → result>"] [--done "<proof>"]`
+The hook refuses a commit with no entry, an entry for an item someone else holds, or code under item `none` that is
+not a chore. It adds `Agent:`, `Device:`, `Work-Item:` and `Handoff:` trailers to the commit message.
+
+**End of session:** `node .agents/handoff.mjs wrapup --agent <you>` must print `ALL CHECKS PASS`: committed, pushed
+(read from the remote), an entry for every claim, docs and CHANGELOG updated for code and feat/fix commits, the strict
+audit clean on changed files (no syntax error, conflict marker or silent catch), tests green. If it fails, the
+session is not finished: fix it, or write the gap as the `next` of your entry and say so.
+
+**Version releases:** follow `RELEASING.md`. `node .agents/handoff.mjs release-check <version>` must pass in full;
+a version replaces the current one only if it passes every gate the last release passed.
+
+The full process is in `CONTRIBUTING.md`; the format is in `handoff/README.md`; the target is the `final` branch
+(`FINAL.md` there).
+<!-- handoff-protocol:end -->

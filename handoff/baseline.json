@@ -1,0 +1,7 @@
+{
+  "kit": "1.0.0",
+  "nodeMajor": 22,
+  "requiredEnv": [],
+  "optionalEnv": ["BASE_RPC_URL", "ARB_RPC_URL", "OP_RPC_URL", "CYCLE_INTERVAL_MINUTES", "BACKFILL_DAYS", "CAP_POSITION_USD", "CAP_GAS_USD_PER_TX", "MIN_NET_PROFIT_USD", "MIN_SAMPLES", "RESEARCH_FLOOR_USD", "GAS_UNITS_PER_LIQUIDATION", "LIQUIDATION_BONUS_BPS", "HONEYCOMB_INBOX", "DOC_MAX_CLAIMS", "NTFY_TOPIC", "RESEARCH_ALERTS"],
+  "note": "Names only, from .env.example, which states that no keys are needed and every value is already the default; so none is required and drift does not flag a clone without .env."
+}

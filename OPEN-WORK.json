@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "add-a-lockfile-so-npm-audit-can-gate-releases",
+      "title": "Add a lockfile so npm audit can gate releases",
+      "state": "open",
+      "opened": "2026-12-18T19:56:22Z",
+      "next": "Chenzo decides: run 'npm i --package-lock-only' in honeycomb-research, commit package-lock.json, then add the gate {\"name\":\"dependency-audit\",\"run\":\"npm audit --audit-level=high\"} to .agents/config.json (today npm audit exits 1 with ENOLOCK; the repo has no npm dependencies)",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 10
+    }
+  ]
+}
