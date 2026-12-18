@@ -5,7 +5,8 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { config, ensureDirs } from './config.js';
-import { closeDb, openDb } from './db.js';
+import { closeDb, nowIso, openDb } from './db.js';
+import { hubLine, postCycle } from './hub.js';
 import { defaultLog, makeContext, runCycle } from './cycle.js';
 import { rankedBacklog, seedBacklog, seedBaseline } from './backlog.js';
 import { ingestInbox } from './docs/inbox.js';
@@ -115,10 +116,28 @@ async function main() {
     ensureDirs(config);
     const db = openDb(config.dbPath);
     try {
-      const res = await runCycle(makeContext({ config, db }));
+      const ctx = makeContext({ config, db });
+      const res = await runCycle(ctx);
       banner(res);
+      const hub = await postCycle(ctx, { cycleId: res.cycleId });
+      if (!hub.off) console.log(hubLine(hub));
       const state = collectState(makeContext({ config, db }));
       console.log(renderText(ctxFor(db), state));
+    } finally {
+      closeDb(db);
+    }
+    return;
+  }
+
+  if (cmd === 'hub') {
+    // Post what is new to the project loop hub and one heartbeat, without a
+    // cycle. The owner's one-command proof that the hub hears this loop.
+    ensureDirs(config);
+    const db = openDb(config.dbPath);
+    try {
+      const res = await postCycle(makeContext({ config, db }), { cycleId: `manual-${nowIso()}` });
+      console.log(hubLine(res));
+      if (!res.off && (res.failed > 0 || res.heartbeat === null)) process.exitCode = 1;
     } finally {
       closeDb(db);
     }
@@ -334,12 +353,16 @@ async function main() {
   node src/cli.js plans     print the ranked plans and the funding ask
   node src/cli.js stats     print the stats snapshot and the history count
   node src/cli.js backlog   print the ranked backlog
+  node src/cli.js hub       post new findings, plans, rivals and a heartbeat to
+                            the project loop hub (off without HUB_SUPABASE_URL
+                            and HUB_SUPABASE_KEY)
   node src/cli.js rivals    read rivals' Aave V3 liquidations and write RIVALS.md
                             --chain ethereum|base --days 4 --from N --to N
                             --pools a,b --chunk N --gap MS --rpc URL
                             --log-rpc URL --md FILE --out DIR --max-calls N --last
 
-Everything is read-only: no transactions, no keys, no spend.`);
+Everything is read-only: no transactions, no wallet keys, no spend. The one key it
+may hold, HUB_SUPABASE_KEY, only posts events to the hub.`);
     return;
   }
 

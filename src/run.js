@@ -4,6 +4,7 @@
 import { ensureDirs } from './config.js';
 import { closeDb, kvGet, kvSet, nowIso, openDb } from './db.js';
 import { defaultLog, makeContext, runCycle } from './cycle.js';
+import { hubLine, postCycle } from './hub.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,8 +44,14 @@ export async function runDaemon(config) {
       defaultLog('info', `cycle ${res.cycleId} done: head ${res.head} events +${res.eventsNew} docs +${res.docsIngested} facts +${res.facts.facts} plans ${res.plans.total} samples +${res.plans.samples} rpc ${res.rpcCalls}`);
       if (res.dex?.sentence) defaultLog('info', res.dex.sentence);
       if (res.fundingAsk) defaultLog('info', `funding ask: $${res.fundingAsk.usd} for ${res.fundingAsk.plan}`);
+      // The project loop hub hears what is new, then a heartbeat. Off without its env.
+      const hub = await postCycle(ctx, { cycleId: res.cycleId });
+      if (!hub.off) defaultLog('info', hubLine(hub));
     } catch (err) {
       defaultLog('error', `cycle failed: ${err.message}`);
+      const failed = db.prepare('SELECT id FROM cycles ORDER BY id DESC LIMIT 1').get();
+      const hub = await postCycle(ctx, { cycleId: failed?.id ?? null, ok: false, error: err.message });
+      if (!hub.off) defaultLog('info', hubLine(hub));
       await sleepInChunks(60_000, () => stopping);
     }
   }
