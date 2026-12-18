@@ -26,7 +26,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.0.3';
+export const KIT_VERSION = '1.0.4';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -425,10 +425,12 @@ export function prePush(stdinText) {
   for (const line of String(stdinText || '').split('\n').filter(Boolean)) {
     const [, localSha, , remoteSha] = line.split(' ');
     if (!localSha || /^0+$/.test(localSha)) continue; // deleting a branch
-    const base = /^0+$/.test(remoteSha || '') ? (git(['merge-base', localSha, `origin/${CFG.defaultBranch}`]).out || CFG.protocolStart) : remoteSha;
-    let range = base ? `${base}..${localSha}` : localSha;
-    if (CFG.protocolStart && git(['merge-base', '--is-ancestor', CFG.protocolStart, localSha]).ok) range += ` ^${CFG.protocolStart}`;
-    const r = git(['log', '--no-merges', '--format=%H%x1f%s%x1f%(trailers:key=Agent,valueonly)%x1f%(trailers:key=Work-Item,valueonly)%x1f%(trailers:key=Device,valueonly)%x1e', ...range.split(' ')]);
+    // Only the commits this push brings to the remote: anything the remote already has (main merged into a branch,
+    // another agent's pushed work) was checked when it was pushed, or predates the protocol.
+    const range = [localSha, '--not', '--remotes'];
+    if (remoteSha && !/^0+$/.test(remoteSha)) range.push(remoteSha);
+    if (CFG.protocolStart && git(['cat-file', '-e', `${CFG.protocolStart}^{commit}`]).ok) range.push(CFG.protocolStart);
+    const r = git(['log', '--no-merges', '--format=%H%x1f%s%x1f%(trailers:key=Agent,valueonly)%x1f%(trailers:key=Work-Item,valueonly)%x1f%(trailers:key=Device,valueonly)%x1e', ...range]);
     for (const s of (r.out || '').split('\x1e').map((x) => x.trim()).filter(Boolean)) {
       const [sha, subject, agent, item, device] = s.split('\x1f');
       if (!String(agent || '').trim() || !String(item || '').trim() || !String(device || '').trim()) problems.push(`${sha.slice(0, 8)} "${subject}" has no Agent/Device/Work-Item trailers (committed without the hooks). Amend it with a handoff entry before pushing.`);
