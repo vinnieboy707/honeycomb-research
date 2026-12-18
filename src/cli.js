@@ -16,6 +16,7 @@ import { renderText, writeReport, collectState, whyNoPlans } from './report.js';
 import { loadSnapshot, statsPath } from './statsnap.js';
 import { runDaemon } from './run.js';
 import { CHAIN_KEYS, loadLastRivals, renderSummary, runRivals } from './rivals.js';
+export { hostOf } from './drpc.js';
 
 const cmd = process.argv[2] ?? 'help';
 

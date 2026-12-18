@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { drpcKeyedRpc as buildDrpcKeyedRpc, PAID_NETWORKS as DRPC_PAID_NETWORKS } from './drpc.js';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -54,6 +55,13 @@ function defaultInbox() {
 }
 
 const dataDir = str('RESEARCH_DATA_DIR', path.join(root, 'data'));
+
+// The keyed dRPC host is built from DRPC_API_KEY and the chain's network name
+// in PAID_NETWORKS (src/drpc.js). A refusal names the gap; it never prints a key.
+export function drpcKeyedRpc(network, key = process.env.DRPC_API_KEY, opts) {
+  return buildDrpcKeyedRpc(network, key, opts);
+}
+export const PAID_NETWORKS = DRPC_PAID_NETWORKS;
 
 export const config = {
   root,

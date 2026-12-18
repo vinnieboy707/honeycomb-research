@@ -1,7 +1,9 @@
 // The regression gate. Compares the committed truth in data/stats.json with what
 // the loop holds now, and prints one PASS or FAIL line per rule with the two
 // numbers it compared. Exit code 1 when any rule fails.
+import path from 'node:path';
 import { config, ensureDirs } from '../src/config.js';
+import { checkProvenance } from '../src/provenance.js';
 import { openDb, closeDb } from '../src/db.js';
 import { makeContext } from '../src/cycle.js';
 import { collectState } from '../src/report.js';
@@ -13,6 +15,19 @@ if (!base) {
   console.error(`FAIL snapshot: no ${statsPath({ config })}. Run one cycle, then commit that file.`);
   process.exit(1);
 }
+
+// Address provenance: every address a reference document states must have a
+// chain read on its own chain (src/provenance.js, data/chain-reads.json).
+const provenance = checkProvenance({
+  docsDir: path.join(config.root, 'docs', 'reference'),
+  readsPath: path.join(config.root, 'data', 'chain-reads.json'),
+});
+const provenanceFailures = provenance.rows.filter((r) => !r.ok);
+if (provenanceFailures.length > 0) {
+  for (const row of provenanceFailures) console.log(`FAIL address provenance ${row.message}`);
+  process.exit(1);
+}
+console.log(`PASS address provenance ${provenance.rows.length} address statements in ${provenance.docs.length} reference documents each have a chain read on their own chain in data/chain-reads.json`);
 
 const db = openDb(config.dbPath);
 try {

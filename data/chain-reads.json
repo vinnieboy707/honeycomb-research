@@ -1,0 +1,109 @@
+{
+  "taken_at": "2026-12-18T09:55:19.546Z",
+  "source": "https://base-rpc.publicnode.com",
+  "chain": "base",
+  "chain_id": 8453,
+  "block": 71986720,
+  "method": "eth_chainId; eth_blockNumber; eth_getCode(latest)",
+  "reads": [
+    {
+      "address": "0x33128a8fC17869897dcE68Ed026d694621f6FDfD",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 24535,
+      "code_sha256": "0x8545609892cc8d7d608dd4420ee110ab98448730570824fb029228e33846d28c",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0x4200000000000000000000000000000000000006",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 2041,
+      "code_sha256": "0x667c900c2c6da80d452501a9c6332e046384a0c438c3334ce6f71c86dd7b8735",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0x6c561B446416e1a00e8e93e221854d6ea4171372",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 22142,
+      "code_sha256": "0x12f908ada2e959c8cef9850b3013126585b5656628a4c8880b0a7897bc64a4ee",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 1852,
+      "code_sha256": "0x98d785fcb1bf847f287adc2310759fd94cc13e754b974bc72131382e8266f607",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0x9c4ec768c28520B50860ea7a15bd7213a9fF58bf",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 1878,
+      "code_sha256": "0x882d25cd6d729bac78ed7e63b0f05e2a476394850343864e2dab53a7ecc9812a",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 1933,
+      "code_sha256": "0x0ce3fd0250aff7584b77df0ac1f3de5a7a732e842d0dd8d67e73836d2c07b685",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 24512,
+      "code_sha256": "0xb11e74270277e25957d8a2aeb2b126ff3d9fb5755e87b19b1c3f791b308d8c70",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 15623,
+      "code_sha256": "0x629bbc7ddbf2ee69170f5b962ef3e0fa73147ef070655cf12074bacccdf3064b",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    },
+    {
+      "address": "0xd0b53D9277642d899DF5C87A3966A349A798F224",
+      "chain": "base",
+      "chain_id": 8453,
+      "block": 71986720,
+      "code_present": true,
+      "code_bytes": 22142,
+      "code_sha256": "0x0d14cff6e9be9c1cf4ff7a4856a44e5d17b8a92db7e1f41f2fb5e73ad8b5419a",
+      "method": "eth_getCode",
+      "read_at": "2026-12-18T09:55:19.546Z"
+    }
+  ]
+}
