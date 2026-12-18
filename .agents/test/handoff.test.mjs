@@ -223,6 +223,10 @@ test('release-check refuses without a changelog section or with a secret, and th
   git(dir, 'push', '-q', 'origin', 'main');
   r = tool(dir, 'release-check', '1.0.0');
   assert.equal(r.code, 0, r.out);
+  // The older `## 1.0.0 — <ISO time>` heading is accepted too.
+  write(dir, 'CHANGELOG.md', '# Changelog\n\n## 1.0.0 — 2026-12-18T03:50:00Z\nFirst release.\n');
+  assert.match(tool(dir, 'release-check', '1.0.0', '--no-gates').out, /✓ changelog section/);
+  git(dir, 'checkout', '--', 'CHANGELOG.md');
   // Planted secret: the scan must see it.
   write(dir, 'leak.env.txt', 'PRIVATE_KEY=0x' + 'ab'.repeat(32) + '\n');
   git(dir, 'add', 'leak.env.txt');
@@ -320,17 +324,17 @@ test('each commit records its device workspace (names, never values) and status 
   write(dir, '.env', 'ARB_RPC_URL=https://example.invalid/secret-token-123\nexport OTHER=1\n');
   write(dir, '.gitignore', '.env\n');
   fs.mkdirSync(path.join(dir, 'handoff'), { recursive: true });
-  write(dir, 'handoff/baseline.json', JSON.stringify({ kit: '1.0.1', nodeMajor: Number(process.versions.node.split('.')[0]), requiredEnv: ['ARB_RPC_URL', 'SUPABASE_URL'] }));
+  write(dir, 'handoff/baseline.json', JSON.stringify({ kit: '1.0.2', nodeMajor: Number(process.versions.node.split('.')[0]), requiredEnv: ['ARB_RPC_URL', 'SUPABASE_URL'] }));
   tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
   tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: baseline', '--next', 'none');
   git(dir, 'add', '-A');
   assert.equal(git(dir, 'commit', '-q', '-m', 'chore: baseline').code, 0);
   const entryFile = fs.readdirSync(path.join(dir, 'handoff', 'log')).filter((x) => x.includes('-chenzo-vdizzle-')).sort().pop();
   const raw = fs.readFileSync(path.join(dir, 'handoff', 'log', entryFile), 'utf8');
-  assert.match(raw, /^- workspace: v1\.0\.0 · kit 1\.0\.1 · node v\d+.* · hooks on · env ARB_RPC_URL,OTHER$/m);
+  assert.match(raw, /^- workspace: v1\.0\.0 · kit 1\.0\.2 · node v\d+.* · hooks on · env ARB_RPC_URL,OTHER$/m);
   assert.doesNotMatch(raw, /secret-token-123|example\.invalid/);
   assert.ok(!fs.existsSync(path.join(dir, 'handoff', 'devices')), 'no shared per-device file that two branches could both edit');
   const st = run(process.execPath, [path.join(dir, '.agents', 'handoff.mjs'), 'status'], dir);
-  assert.match(st.out, /vdizzle · \d{4}-.* · chenzo · main · v1\.0\.0 · kit 1\.0\.1/);
+  assert.match(st.out, /vdizzle · \d{4}-.* · chenzo · main · v1\.0\.0 · kit 1\.0\.2/);
   assert.match(st.out, /drifts from handoff\/baseline\.json: env names missing: SUPABASE_URL/);
 });

@@ -26,7 +26,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.0.1';
+export const KIT_VERSION = '1.0.2';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -624,8 +624,9 @@ function releaseChecks(version, { gates = true } = {}) {
   const fileVersion = readVersion();
   if (CFG.versionFile) add('version file agrees', fileVersion === version, `${CFG.versionFile} says ${fileVersion}`);
   const cl = fs.existsSync(p(CFG.changelog)) ? fs.readFileSync(p(CFG.changelog), 'utf8') : '';
-  const sec = cl.match(new RegExp(`^## \\[?v?${version.replace(/\./g, '\\.')}\\]? - (\\d{4}-\\d{2}-\\d{2})\\s*$([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm'));
-  add('changelog section', !!(sec && sec[2].trim()), sec ? `## [${version}] - ${sec[1]} with ${sec[2].trim().split('\n').filter((l) => l.startsWith('-')).length} entries` : `${CFG.changelog} has no "## [${version}] - YYYY-MM-DD" section (Keep a Changelog 1.1.0)`);
+  // Keep a Changelog form `## [1.2.0] - 2026-12-18`, and the `## 1.2.0 — 2026-12-18T03:50:00Z` form older changelogs use.
+  const sec = cl.match(new RegExp(`^## \\[?v?${version.replace(/\./g, '\\.')}\\]?\\s+[-—–]\\s+(\\d{4}-\\d{2}-\\d{2})[^\\n]*$([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm'));
+  add('changelog section', !!(sec && sec[2].trim()), sec ? `## [${version}] - ${sec[1]} with ${sec[2].trim().split('\n').filter((l) => l.trim()).length} lines` : `${CFG.changelog} has no "## [${version}] - YYYY-MM-DD" section (Keep a Changelog 1.1.0)`);
   const since = tag || CFG.protocolStart;
   const unlogged = commitsMissingTrailers(since);
   add('every commit handed off', !unlogged.length, unlogged.length ? `${unlogged.length} commit(s) since ${since || 'start'} without Agent/Device/Work-Item` : `all commits since ${since || 'start'} name agent + item`);
