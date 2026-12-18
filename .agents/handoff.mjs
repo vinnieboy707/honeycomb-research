@@ -26,7 +26,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.0.0';
+export const KIT_VERSION = '1.0.1';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -47,7 +47,6 @@ const DEFAULT_CONFIG = {
   recommendedFiles: ['LICENSE'],
   protocolStart: null, // first commit the trailers rule applies to; older history is exempt
   envFiles: ['.env'], // files whose variable NAMES (never values) go in the device profile
-  devicesDir: 'handoff/devices',
   baseline: 'handoff/baseline.json', // what every workspace should match: node major, kit, required env names
   conventional: true, // commit headers follow Conventional Commits 1.0.0 (feat, fix, docs, chore, ...)
   auditIgnore: ['history/**', 'archive/**', '**/vendor/**', '**/node_modules/**', '**/*.min.js', '**/dist/**', '**/build/**'],
@@ -91,7 +90,7 @@ function deviceName(required = true) {
   return d;
 }
 // ---- device workspace profiles ---------------------------------------------------------------------------------
-// Each terminal has its own files and parameters. Every commit refreshes handoff/devices/<device>.json with what this
+// Each terminal has its own files and parameters. Every handoff entry records what this
 // workspace is (branch, commit, version, runtimes, env NAMES present, hooks), so agents can see which workspace sits on
 // which device and when it was last seen, and `status` flags where it drifts from handoff/baseline.json.
 function envNames() {
@@ -124,13 +123,10 @@ export function drift(profile, baseline) {
   return d;
 }
 const readBaseline = () => { try { return JSON.parse(fs.readFileSync(p(CFG.baseline), 'utf8')); } catch { return null; } }; // no baseline yet: no drift to report
-function writeProfile(device, agent) {
-  const prof = workspaceProfile(device, agent);
-  fs.mkdirSync(p(CFG.devicesDir), { recursive: true });
-  const rel = path.join(CFG.devicesDir, `${device}.json`);
-  fs.writeFileSync(p(rel), JSON.stringify(prof, null, 2) + '\n');
-  git(['add', rel]);
-  return prof;
+// The profile travels inside the handoff entry (one new file per commit), so two branches never edit the same file
+// and merges never conflict on it.
+export function workspaceLine(prof) {
+  return `v${prof.version || '?'} · kit ${prof.kit} · node ${prof.node} · python ${(prof.python || 'none').replace(/^Python /, '')} · ${prof.platform} · hooks ${prof.hooks ? 'on' : 'off'} · env ${prof.envNames.join(',') || 'none'}`;
 }
 
 function globToRe(g) {
@@ -184,7 +180,7 @@ export function parseEntry(text) {
   const m = text.match(ENTRY_RE);
   if (!m) return null;
   const field = (k) => { const r = text.match(new RegExp(`^- ${k}: (.+)$`, 'm')); return r ? r[1].trim() : ''; };
-  return { at: m[1], agent: m[2], device: m[3], item: m[4], branch: m[5], did: field('did'), next: field('next'), docs: field('docs'), verify: field('verify'), done: field('done') };
+  return { at: m[1], agent: m[2], device: m[3], item: m[4], branch: m[5], did: field('did'), next: field('next'), docs: field('docs'), verify: field('verify'), done: field('done'), workspace: field('workspace') };
 }
 export function entryProblems(e) {
   if (!e) return ['entry header must read: ## <time> · agent: <a> · device: <d> · item: <id|none> · branch: <b>'];
@@ -207,6 +203,7 @@ function renderEntry(e) {
   if (e.docs) lines.push(`- docs: ${e.docs}`);
   if (e.verify) lines.push(`- verify: ${e.verify}`);
   if (e.done) lines.push(`- done: ${e.done}`);
+  if (e.workspace) lines.push(`- workspace: ${e.workspace}`);
   return lines.join('\n') + '\n';
 }
 const oneLine = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -228,12 +225,11 @@ function cmdStatus() {
   if (stale.length) console.log(`\n  (${stale.length} expired claim(s) above are free again: ${stale.map((i) => i.id).join(', ')})`);
   console.log('\nLATEST HANDOFF ENTRIES');
   for (const e of listEntries(5)) console.log(`  ${e.at} · ${e.agent}@${e.device} · ${e.item} · next: ${oneLine(e.next).slice(0, 100)}`);
-  const dir = p(CFG.devicesDir);
-  if (fs.existsSync(dir)) {
-    console.log('\nWORKSPACES (device → last seen, branch, commit, version)');
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
-      try { const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); console.log(`  ${d.device} · ${d.lastSeen} · ${d.lastAgent} · ${d.branch}@${String(d.commit).slice(0, 8)} · v${d.version || '?'} · ${d.platform} ${d.node}`); } catch (e) { console.log(`  ${f}: unreadable (${e.message})`); }
-    }
+  const byDevice = new Map();
+  for (const e of listEntries(10000)) if (e.device && !byDevice.has(e.device)) byDevice.set(e.device, e);
+  if (byDevice.size) {
+    console.log('\nWORKSPACES (newest entry per device: when, who, branch, workspace)');
+    for (const [d, e] of [...byDevice].sort()) console.log(`  ${d} · ${e.at} · ${e.agent} · ${e.branch} · ${e.workspace || 'no workspace line'}`);
   }
   const me = deviceName(false);
   if (me) {
@@ -316,6 +312,7 @@ function cmdNote() {
   const next = oneLine(flag('--next'));
   const doneProof = oneLine(flag('--done'));
   const e = { at: iso(), agent, device: deviceName(), item, branch: branch(), did, next: next || (doneProof ? 'none' : ''), docs: oneLine(flag('--docs')), verify: oneLine(flag('--verify')), done: doneProof };
+  e.workspace = workspaceLine(workspaceProfile(e.device, agent));
   const bad = entryProblems(e);
   if (bad.length) die(`handoff entry refused: ${bad.join('; ')}`, 2);
   const db = readLedger();
@@ -334,11 +331,11 @@ function cmdNote() {
     git(['add', CFG.ledger]);
   }
   fs.mkdirSync(p(CFG.logDir), { recursive: true });
-  const name = `${e.at.replace(/[:]/g, '').replace(/-/g, '')}-${agent}-${e.device}-${crypto.randomBytes(3).toString('hex')}.md`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('.', ''); // milliseconds, so two entries in one second still sort in order
+  const name = `${stamp}-${agent}-${e.device}-${crypto.randomBytes(3).toString('hex')}.md`;
   const rel = path.join(CFG.logDir, name);
   fs.writeFileSync(p(rel), renderEntry(e));
   git(['add', rel]);
-  writeProfile(e.device, agent);
   console.log(`✓ handoff entry ${rel} written and staged${item !== 'none' ? `; ${item} ${doneProof ? 'closed with proof' : 'lease renewed'}` : ''}`);
 }
 
@@ -353,7 +350,7 @@ const isMerge = () => fs.existsSync(p('.git/MERGE_HEAD')) || git(['rev-parse', '
 export function preCommit() {
   if (isMerge()) return { ok: true, why: 'merge commit: the merged commits carry their own entries' };
   const staged = stagedFiles();
-  const work = staged.filter((s) => !s.file.startsWith(`${CFG.logDir}/`) && !s.file.startsWith(`${CFG.devicesDir}/`) && s.file !== CFG.ledger);
+  const work = staged.filter((s) => !s.file.startsWith(`${CFG.logDir}/`) && s.file !== CFG.ledger);
   const entries = staged.filter((s) => s.st === 'A' && s.file.startsWith(`${CFG.logDir}/`) && s.file.endsWith('.md'));
   const edited = staged.filter((s) => s.st !== 'A' && s.file.startsWith(`${CFG.logDir}/`));
   const problems = [];
