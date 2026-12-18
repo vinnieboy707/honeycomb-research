@@ -26,7 +26,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.0.2';
+export const KIT_VERSION = '1.0.3';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -153,7 +153,10 @@ function readLedger(source = 'worktree') {
 function writeLedger(db) {
   // Same order and format as tooling/openwork.mjs in chronos-console, so the two tools never fight over the file.
   db.items.sort((a, b) => String(a.state).localeCompare(String(b.state)) || String(a.opened).localeCompare(String(b.opened)));
-  fs.writeFileSync(p(CFG.ledger), JSON.stringify(db, null, 2) + '\n');
+  // Keep the file's own indentation, so a claim changes a few lines, not the whole file.
+  let indent = 2;
+  try { const m = fs.readFileSync(p(CFG.ledger), 'utf8').match(/^\{\r?\n( +|\t)"/); if (m) indent = m[1] === '\t' ? '\t' : m[1].length; } catch { /* new ledger: two spaces */ }
+  fs.writeFileSync(p(CFG.ledger), JSON.stringify(db, null, indent) + '\n');
 }
 const live = (claim, at = now()) => !!(claim && claim.agent && Date.parse(claim.expires) > at.getTime());
 const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'item';
