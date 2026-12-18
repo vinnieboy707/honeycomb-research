@@ -1,0 +1,351 @@
+// Tests for .agents/handoff.mjs. Every test runs the real tool against a real git repository with the real hooks
+// installed and, where a push matters, a real (bare, on-disk) remote. Nothing is stubbed: the hooks fire because git
+// fires them.
+//
+//   node --test .agents/test/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const TOOL = path.join(KIT, '.agents', 'handoff.mjs');
+
+function run(cmd, args, cwd, input) {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.invalid' };
+  delete env.HANDOFF_AGENT; delete env.HANDOFF_ROOT;
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', input, env });
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+}
+const git = (cwd, ...a) => run('git', a, cwd);
+const tool = (cwd, ...a) => run(process.execPath, [path.join(cwd, '.agents', 'handoff.mjs'), ...a], cwd);
+
+function repo({ gates = [], test: testCmd = null } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-'));
+  const origin = path.join(root, 'origin.git');
+  const dir = path.join(root, 'work');
+  run('git', ['init', '-q', '--bare', '-b', 'main', origin], root);
+  run('git', ['init', '-q', '-b', 'main', dir], root);
+  for (const rel of ['.agents/handoff.mjs', '.githooks/pre-commit', '.githooks/commit-msg', '.githooks/pre-push']) {
+    fs.mkdirSync(path.join(dir, path.dirname(rel)), { recursive: true });
+    fs.copyFileSync(path.join(KIT, rel), path.join(dir, rel));
+  }
+  fs.writeFileSync(path.join(dir, '.agents', 'config.json'), JSON.stringify({ gates, test: testCmd, versionFile: 'VERSION' }, null, 2));
+  fs.writeFileSync(path.join(dir, 'OPEN-WORK.json'), JSON.stringify({ version: 1, items: [
+    { id: 'item-a', title: 'Item A', state: 'open', opened: '2026-12-18T00:00:00Z', next: 'build a', route: 'none yet', progress: [] },
+  ] }, null, 2) + '\n');
+  fs.writeFileSync(path.join(dir, 'VERSION'), '1.0.0\n');
+  for (const f of ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'RELEASING.md', 'SECURITY.md', 'LICENSE']) fs.writeFileSync(path.join(dir, f), `# ${f}\n`);
+  fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n');
+  git(dir, 'remote', 'add', 'origin', origin);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'init'); // before the hooks exist: history older than the protocol
+  git(dir, 'push', '-q', 'origin', 'main');
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, '.agents', 'config.json'), 'utf8'));
+  cfg.protocolStart = git(dir, 'rev-parse', 'HEAD').out.trim();
+  fs.writeFileSync(path.join(dir, '.agents', 'config.json'), JSON.stringify(cfg, null, 2));
+  tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: protocol start', '--next', 'none');
+  git(dir, 'add', '-A');
+  const c = git(dir, 'commit', '-q', '-m', 'chore: protocol start'); // the first commit made through the hooks
+  if (c.code !== 0) throw new Error(c.out);
+  git(dir, 'push', '-q', 'origin', 'main');
+  git(dir, 'config', '--unset', 'core.hooksPath'); // each test installs (or not) for itself
+  return { dir, origin };
+}
+const ledger = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'OPEN-WORK.json'), 'utf8'));
+const write = (dir, f, t) => fs.writeFileSync(path.join(dir, f), t);
+
+test('start installs the hooks and reads the setting back', () => {
+  const { dir } = repo();
+  const r = tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /hooks installed for claude/);
+  assert.equal(git(dir, 'config', '--get', 'core.hooksPath').out.trim(), '.githooks');
+});
+
+test('a commit with no handoff entry is refused by the real pre-commit hook', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  write(dir, 'a.js', 'module.exports = 1;\n');
+  git(dir, 'add', 'a.js');
+  const r = git(dir, 'commit', '-m', 'feat: a');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /no handoff entry staged/);
+});
+
+test('claim → note → commit passes and the commit carries Agent, Work-Item and Handoff trailers', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  assert.equal(tool(dir, 'claim', 'item-a', '--agent', 'claude').code, 0);
+  write(dir, 'a.js', 'module.exports = 1;\n');
+  git(dir, 'add', 'a.js');
+  const n = tool(dir, 'note', '--agent', 'claude', '--item', 'item-a', '--did', 'built a', '--next', 'test a');
+  assert.equal(n.code, 0, n.out);
+  const c = git(dir, 'commit', '-m', 'feat: a');
+  assert.equal(c.code, 0, c.out);
+  const trailers = git(dir, 'log', '-1', '--format=%(trailers)').out;
+  assert.match(trailers, /Agent: claude/);
+  assert.match(trailers, /Work-Item: item-a/);
+  assert.match(trailers, /Device: claude-cloud/);
+  assert.match(trailers, /Handoff: handoff\/log\/.+-claude-.+\.md/);
+  const it = ledger(dir).items[0];
+  assert.equal(it.claim.agent, 'claude');
+  assert.equal(it.next, 'test a');
+});
+
+test('a second agent cannot claim or commit on an item another agent holds', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  tool(dir, 'claim', 'item-a', '--agent', 'claude');
+  const c = tool(dir, 'claim', 'item-a', '--agent', 'freebuff');
+  assert.equal(c.code, 3);
+  assert.match(c.out, /claimed by claude/);
+  write(dir, 'b.js', 'module.exports = 2;\n');
+  git(dir, 'add', 'b.js');
+  const n = tool(dir, 'note', '--agent', 'freebuff', '--item', 'item-a', '--did', 'x', '--next', 'y');
+  assert.equal(n.code, 3);
+  // Planted bug: write the entry by hand so the note command's own refusal is bypassed; the hook must still refuse.
+  fs.mkdirSync(path.join(dir, 'handoff', 'log'), { recursive: true });
+  write(dir, 'handoff/log/20261218T000000Z-freebuff-aaaaaa.md', '## 2026-12-18T00:00:00Z · agent: freebuff · device: freebuff-cloud · item: item-a · branch: main\n\n- did: x\n- next: y\n');
+  git(dir, 'add', '-A');
+  const r = git(dir, 'commit', '-m', 'feat: b');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /claimed by claude/);
+});
+
+test('a claim keeps the indentation of the ledger file', () => {
+  const { dir } = repo();
+  write(dir, 'OPEN-WORK.json', JSON.stringify(ledger(dir), null, 1) + '\n');
+  const before = fs.readFileSync(path.join(dir, 'OPEN-WORK.json'), 'utf8');
+  tool(dir, 'claim', 'item-a', '--agent', 'claude');
+  const after = fs.readFileSync(path.join(dir, 'OPEN-WORK.json'), 'utf8');
+  assert.match(after, /^\{\n "version"/);
+  const changed = after.split('\n').filter((l, i) => l !== before.split('\n')[i]).length;
+  assert.ok(changed <= 12, `a claim rewrote ${changed} lines`);
+});
+
+test('an expired claim is free again', () => {
+  const { dir } = repo();
+  tool(dir, 'claim', 'item-a', '--agent', 'claude');
+  const db = ledger(dir);
+  db.items[0].claim.expires = '2000-01-01T00:00:00Z';
+  write(dir, 'OPEN-WORK.json', JSON.stringify(db, null, 2) + '\n');
+  const r = tool(dir, 'claim', 'item-a', '--agent', 'freebuff');
+  assert.equal(r.code, 0, r.out);
+  assert.equal(ledger(dir).items[0].claim.agent, 'freebuff');
+});
+
+test('code under item "none" is refused unless it says chore/docs/deps/format', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'freebuff', '--device', 'freebuff-cloud');
+  write(dir, 'c.js', '1;\n');
+  git(dir, 'add', 'c.js');
+  tool(dir, 'note', '--agent', 'freebuff', '--item', 'none', '--did', 'new engine', '--next', 'none');
+  const r = git(dir, 'commit', '-m', 'feat: c');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /code changed under item "none"/);
+});
+
+test('an existing handoff entry can never be edited', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  tool(dir, 'claim', 'item-a', '--agent', 'claude');
+  tool(dir, 'note', '--agent', 'claude', '--item', 'item-a', '--did', 'one', '--next', 'two');
+  assert.equal(git(dir, 'commit', '-m', 'docs: one').code, 0);
+  const f = fs.readdirSync(path.join(dir, 'handoff', 'log'))[0];
+  fs.appendFileSync(path.join(dir, 'handoff', 'log', f), 'rewritten\n');
+  tool(dir, 'note', '--agent', 'claude', '--item', 'item-a', '--did', 'two', '--next', 'three');
+  git(dir, 'add', '-A');
+  const r = git(dir, 'commit', '-m', 'docs: two');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /never edited or deleted/);
+});
+
+test('a --no-verify commit is caught by the real pre-push hook against a real remote', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  write(dir, 'd.js', '1;\n');
+  git(dir, 'add', 'd.js');
+  assert.equal(git(dir, 'commit', '-q', '--no-verify', '-m', 'feat: sneaky').code, 0);
+  const r = git(dir, 'push', 'origin', 'main');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /no Agent\/Device\/Work-Item trailers/);
+  assert.equal(tool(dir, 'status').code, 0);
+  assert.match(tool(dir, 'status').out, /carry no Agent\/Device\/Work-Item trailers/);
+});
+
+test('guard-bash refuses ways around the hooks and allows ordinary commits', () => {
+  const { dir } = repo();
+  const g = (command) => run(process.execPath, [path.join(dir, '.agents', 'handoff.mjs'), 'guard-bash'], dir, JSON.stringify({ tool_input: { command } }));
+  assert.equal(g('git commit --no-verify -m x').code, 2);
+  assert.equal(g('git add -A && git commit -nm "x"').code, 2);
+  assert.equal(g('git -c core.hooksPath=/dev/null commit -m x').code, 2);
+  assert.equal(g('git config core.hooksPath .hooks-off').code, 2);
+  assert.equal(g('git push --no-verify origin main').code, 2);
+  assert.equal(g('git commit -m "explain why --no-verify is banned"').code, 0);
+  assert.equal(g('git commit --amend -m x').code, 0);
+  assert.equal(g('git config core.hooksPath .githooks').code, 0);
+  assert.equal(g('ls -la').code, 0);
+});
+
+test('wrapup fails until the work is committed, documented and pushed, then passes', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  git(dir, 'checkout', '-q', '-b', 'claude/a');
+  tool(dir, 'claim', 'item-a', '--agent', 'claude');
+  write(dir, 'a.js', '1;\n');
+  git(dir, 'add', 'a.js');
+  tool(dir, 'note', '--agent', 'claude', '--item', 'item-a', '--did', 'a', '--next', 'b');
+  assert.equal(git(dir, 'commit', '-q', '-m', 'feat: a').code, 0);
+  let w = tool(dir, 'wrapup', '--agent', 'claude');
+  assert.equal(w.code, 1);
+  assert.match(w.out, /✗ pushed/);
+  assert.match(w.out, /✗ documented/);
+  assert.match(w.out, /✗ changelog/);
+  write(dir, 'CHANGELOG.md', '# Changelog\n\n## [Unreleased]\n\n### Added\n- a\n');
+  git(dir, 'add', 'CHANGELOG.md');
+  tool(dir, 'note', '--agent', 'claude', '--item', 'item-a', '--did', 'changelog for a', '--next', 'review', '--docs', 'CHANGELOG.md');
+  assert.equal(git(dir, 'commit', '-q', '-m', 'docs: changelog').code, 0);
+  assert.equal(git(dir, 'push', '-q', '-u', 'origin', 'claude/a').code, 0);
+  w = tool(dir, 'wrapup', '--agent', 'claude');
+  assert.equal(w.code, 0, w.out);
+  assert.match(w.out, /ALL CHECKS PASS/);
+});
+
+test('release-check refuses without a changelog section or with a secret, and the last release must still be beaten', () => {
+  const { dir } = repo({ gates: [{ name: 'unit', run: 'node -e "process.exit(Number(require(\'fs\').readFileSync(\'GATE\',\'utf8\')))"' }] });
+  tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
+  write(dir, 'GATE', '0');
+  git(dir, 'add', 'GATE');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: gate file', '--next', 'none');
+  assert.equal(git(dir, 'commit', '-q', '-m', 'chore: gate').code, 0);
+  assert.equal(git(dir, 'push', '-q', 'origin', 'main').code, 0);
+  let r = tool(dir, 'release-check', '1.0.0');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /✗ changelog section/);
+  write(dir, 'CHANGELOG.md', '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-12-18\n\n### Added\n- first\n');
+  git(dir, 'add', 'CHANGELOG.md');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'docs: 1.0.0 notes', '--next', 'release');
+  git(dir, 'commit', '-q', '-m', 'docs: 1.0.0');
+  git(dir, 'push', '-q', 'origin', 'main');
+  r = tool(dir, 'release-check', '1.0.0');
+  assert.equal(r.code, 0, r.out);
+  // The older `## 1.0.0 — <ISO time>` heading is accepted too.
+  write(dir, 'CHANGELOG.md', '# Changelog\n\n## 1.0.0 — 2026-12-18T03:50:00Z\nFirst release.\n');
+  assert.match(tool(dir, 'release-check', '1.0.0', '--no-gates').out, /✓ changelog section/);
+  git(dir, 'checkout', '--', 'CHANGELOG.md');
+  // Planted secret: the scan must see it.
+  write(dir, 'leak.env.txt', 'PRIVATE_KEY=0x' + 'ab'.repeat(32) + '\n');
+  git(dir, 'add', 'leak.env.txt');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: planted', '--next', 'remove');
+  git(dir, 'commit', '-q', '-m', 'chore: planted');
+  git(dir, 'push', '-q', 'origin', 'main');
+  r = tool(dir, 'release-check', '1.0.0');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /✗ no secrets tracked\s+leak\.env\.txt: raw 32-byte key assigned/);
+  git(dir, 'rm', '-q', 'leak.env.txt');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: remove planted', '--next', 'release');
+  git(dir, 'commit', '-q', '-m', 'chore: unplant');
+  git(dir, 'push', '-q', 'origin', 'main');
+  // Finish 1.0.0: provenance records the gate as passed.
+  const f = tool(dir, 'release-finish', '1.0.0');
+  assert.equal(f.code, 0, f.out);
+  const prov = JSON.parse(fs.readFileSync(path.join(dir, 'handoff', 'releases', '1.0.0', 'provenance.json'), 'utf8'));
+  assert.equal(prov.gates[0].ok, true);
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore(release): 1.0.0', '--next', 'next version');
+  assert.equal(git(dir, 'commit', '-q', '-m', 'chore(release): 1.0.0').code, 0);
+  git(dir, 'tag', '-a', 'v1.0.0', '-m', '1.0.0');
+  // 1.1.0 breaks the gate 1.0.0 passed: it must not replace 1.0.0.
+  write(dir, 'GATE', '1');
+  write(dir, 'VERSION', '1.1.0\n');
+  write(dir, 'CHANGELOG.md', '# Changelog\n\n## [Unreleased]\n\n## [1.1.0] - 2026-12-19\n\n### Changed\n- x\n\n## [1.0.0] - 2026-12-18\n\n### Added\n- first\n');
+  git(dir, 'add', '-A');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: 1.1.0 candidate', '--next', 'release');
+  git(dir, 'commit', '-q', '-m', 'chore: 1.1.0');
+  git(dir, 'push', '-q', 'origin', 'main', 'v1.0.0');
+  r = tool(dir, 'release-check', '1.1.0');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /✗ beats or equals last release\s+passed at 1\.0\.0, not now: unit/);
+  assert.doesNotMatch(tool(dir, 'release-check', '0.9.0').out, /✓ version increases/);
+});
+
+test('check passes on a well-formed repo and fails on an open item with no next action', () => {
+  const { dir } = repo();
+  assert.equal(tool(dir, 'check').code, 0);
+  const db = ledger(dir);
+  db.items[0].next = '';
+  write(dir, 'OPEN-WORK.json', JSON.stringify(db, null, 2) + '\n');
+  const r = tool(dir, 'check');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /open with no next action/);
+});
+
+test('a device must be a plain name: an IP address is refused, and every entry and commit names its device', () => {
+  const { dir } = repo();
+  const r = tool(dir, 'start', '--agent', 'chenzo', '--device', '192.168.1.4');
+  assert.equal(r.code, 2);
+  assert.match(r.out, /not a device name/);
+  const ok = tool(dir, 'start', '--agent', 'chenzo', '--device', 'H8S8');
+  assert.equal(ok.code, 0, ok.out);
+  assert.equal(git(dir, 'config', '--get', 'handoff.device').out.trim(), 'H8S8');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'docs: from the phone', '--next', 'none');
+  assert.equal(git(dir, 'commit', '-q', '-m', 'docs: phone').code, 0);
+  assert.match(git(dir, 'log', '-1', '--format=%(trailers)').out, /Device: H8S8/);
+  const f = fs.readdirSync(path.join(dir, 'handoff', 'log')).find((x) => x.includes('-chenzo-H8S8-'));
+  assert.ok(f, 'entry file names the device');
+});
+
+test('the strict audit finds a planted conflict, a syntax error and a silent catch, and passes once they are gone', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'claude', '--device', 'claude-cloud');
+  write(dir, 'bad1.js', 'function x( {\n');
+  write(dir, 'bad2.js', 'try { f(); } catch (e) ' + '{' + '}\n'); // built from pieces so the audit never flags this test file
+  write(dir, 'bad3.py', 'try:\n    f()\nexcept Exception:\n    pass\n');
+  write(dir, 'bad4.md', 'a\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n');
+  write(dir, 'ok.js', 'try { f(); } catch (e) { /* f is optional here */ }\n');
+  git(dir, 'add', '-A');
+  const r = tool(dir, 'audit', '--all', '--list');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /bad1\.js: .*SyntaxError/);
+  assert.match(r.out, /bad2\.js:1: empty catch/);
+  assert.match(r.out, /bad3\.py:3: except: pass with no reason/);
+  assert.match(r.out, /✗ no merge conflicts .*bad4\.md/);
+  assert.doesNotMatch(r.out, /ok\.js/);
+  for (const f of ['bad1.js', 'bad2.js', 'bad3.py', 'bad4.md']) fs.unlinkSync(path.join(dir, f));
+  git(dir, 'add', '-A');
+  assert.equal(tool(dir, 'audit', '--all').code, 0);
+});
+
+test('a commit header that is not Conventional Commits is refused by the real commit-msg hook', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'freebuff', '--device', 'freebuff-cloud');
+  tool(dir, 'note', '--agent', 'freebuff', '--item', 'none', '--did', 'docs: tidy', '--next', 'none');
+  const r = git(dir, 'commit', '-m', 'Tidied some stuff');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /not Conventional Commits/);
+  assert.equal(git(dir, 'commit', '-q', '-m', 'docs: tidy').code, 0);
+});
+
+test('each commit records its device workspace (names, never values) and status flags drift from the baseline', () => {
+  const { dir } = repo();
+  write(dir, '.env', 'ARB_RPC_URL=https://example.invalid/secret-token-123\nexport OTHER=1\n');
+  write(dir, '.gitignore', '.env\n');
+  fs.mkdirSync(path.join(dir, 'handoff'), { recursive: true });
+  write(dir, 'handoff/baseline.json', JSON.stringify({ kit: '1.0.3', nodeMajor: Number(process.versions.node.split('.')[0]), requiredEnv: ['ARB_RPC_URL', 'SUPABASE_URL'] }));
+  tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
+  tool(dir, 'note', '--agent', 'chenzo', '--item', 'none', '--did', 'chore: baseline', '--next', 'none');
+  git(dir, 'add', '-A');
+  assert.equal(git(dir, 'commit', '-q', '-m', 'chore: baseline').code, 0);
+  const entryFile = fs.readdirSync(path.join(dir, 'handoff', 'log')).filter((x) => x.includes('-chenzo-vdizzle-')).sort().pop();
+  const raw = fs.readFileSync(path.join(dir, 'handoff', 'log', entryFile), 'utf8');
+  assert.match(raw, /^- workspace: v1\.0\.0 · kit 1\.0\.3 · node v\d+.* · hooks on · env ARB_RPC_URL,OTHER$/m);
+  assert.doesNotMatch(raw, /secret-token-123|example\.invalid/);
+  assert.ok(!fs.existsSync(path.join(dir, 'handoff', 'devices')), 'no shared per-device file that two branches could both edit');
+  const st = run(process.execPath, [path.join(dir, '.agents', 'handoff.mjs'), 'status'], dir);
+  assert.match(st.out, /vdizzle · \d{4}-.* · chenzo · main · v1\.0\.0 · kit 1\.0\.3/);
+  assert.match(st.out, /drifts from handoff\/baseline\.json: env names missing: SUPABASE_URL/);
+});

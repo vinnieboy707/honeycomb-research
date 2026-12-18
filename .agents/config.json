@@ -1,0 +1,11 @@
+{
+  "defaultBranch": "main",
+  "versionFile": "package.json",
+  "test": "npm test",
+  "gates": [
+    { "name": "tests", "run": "npm test" },
+    { "name": "stats-regression", "run": "npm run check:stats" },
+    { "name": "handoff-kit-tests", "run": "node --test .agents/test/handoff.test.mjs" }
+  ],
+  "protocolStart": "b8db482a28fa3d31fe5a595112d100446f859bdc"
+}

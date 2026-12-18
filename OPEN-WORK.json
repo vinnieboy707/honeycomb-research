@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "kit-1-0-0-audit-flags-its-own-test-fixture-as-a-",
+      "title": "Kit 1.0.0 audit flags its own test fixture as a silent catch",
+      "state": "done",
+      "opened": "2026-12-18T19:57:13Z",
+      "next": "Kit owner ships kit 1.0.1 with the fixture in .agents/test/handoff.test.mjs line 291 built from pieces (e.g. 'try { f(); } catch (e) ' + '{}'), recopies the byte-identical kit files, then 'node .agents/handoff.mjs audit --all' must print ALL CHECKS PASS (today: 1 silent error, the kit's own test file; no product file flagged). Do not add .agents/test to auditIgnore: that loosens the gate.",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [
+        {
+          "at": "2026-12-18T20:13:35Z",
+          "note": "claude: kit 1.0.1: the planted catch fixture in the kit test is built from pieces"
+        }
+      ],
+      "estimateMin": 15,
+      "closed": "2026-12-18T20:13:35Z",
+      "proof": "audit --all lists 0 findings in .agents/test/handoff.test.mjs; node --test .agents/test/handoff.test.mjs 16/16"
+    },
+    {
+      "id": "add-a-lockfile-so-npm-audit-can-gate-releases",
+      "title": "Add a lockfile so npm audit can gate releases",
+      "state": "open",
+      "opened": "2026-12-18T19:56:22Z",
+      "next": "Chenzo decides: run 'npm i --package-lock-only' in honeycomb-research, commit package-lock.json, then add the gate {\"name\":\"dependency-audit\",\"run\":\"npm audit --audit-level=high\"} to .agents/config.json (today npm audit exits 1 with ENOLOCK; the repo has no npm dependencies)",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 10
+    }
+  ]
+}
