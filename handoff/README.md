@@ -3,7 +3,6 @@
 | Path | Written by | What it holds |
 |---|---|---|
 | `log/<time>-<agent>-<device>-<id>.md` | `node .agents/handoff.mjs note` before every commit | one entry per commit, never edited or deleted |
-| `devices/<device>.json` | every `note` | that device's workspace: branch, commit, version, runtimes, env variable **names** (never values), hooks, last seen |
 | `baseline.json` | Chenzo or a release | what every workspace should match: kit version, Node major, version, required env names |
 | `releases/<version>/` | `release-finish` | `provenance.json` (gates, tools, hashes) and `HANDOFF.md` (the entries rolled up) |
 
@@ -17,7 +16,12 @@
 - docs: docs updated (optional)
 - verify: command → result (optional)
 - done: proof, when this commit closes the item (optional)
+- workspace: v2.13.0 · kit 1.0.1 · node v22.24.0 · python 3.12.3 · linux · hooks on · env ARB_RPC_URL,SUPABASE_URL
 ```
+
+The `workspace` line is written by the tool: the device's version, runtimes, hooks and the **names** of its env
+variables (never values). `status` shows each device's newest entry and flags where this workspace drifts from
+`baseline.json`. It lives in the entry, a new file per commit, so branches never conflict over it.
 
 The commit carries the same facts as trailers:
 

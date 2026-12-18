@@ -24,7 +24,7 @@ Never: deploy, send, publish, move money, change branch protection or print a se
 3. If the board shows commits without trailers, a session skipped the hooks: note it in your first entry.
 4. The board lists every device's workspace (branch, commit, version, last seen) and says whether yours drifts from
    `handoff/baseline.json` (kit version, Node major, required env names). Fix drift before building, so every
-   terminal builds the same thing. Each commit refreshes `handoff/devices/<device>.json` with a timestamp.
+   terminal builds the same thing. Each entry records the device's workspace and a timestamp.
 
 ## 2. Take one item
 
@@ -86,6 +86,5 @@ whole repository, every lint/type/build gate in `.agents/config.json`, and every
 | `.agents/handoff.mjs` | the tool and the hooks' logic (no dependencies) |
 | `.agents/config.json` | this repo's test command, release gates and version file |
 | `.githooks/` | pre-commit, commit-msg, pre-push |
-| `handoff/devices/<device>.json` | each terminal's workspace profile: names only, never values |
 | `handoff/baseline.json` | what every workspace should match |
 | `.claude/settings.json` | blocks `--no-verify` and hook changes in Claude Code |
