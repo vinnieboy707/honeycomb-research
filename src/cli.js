@@ -265,7 +265,14 @@ async function main() {
       const last = db.prepare('SELECT * FROM cycles ORDER BY id DESC LIMIT 1').get();
       ctx.head = last?.head_block ?? null;
       ctx.baseFeeGwei = last?.base_fee_gwei ?? null;
-      const snap = loadSnapshot(ctx);
+      let snap;
+      try {
+        snap = loadSnapshot(ctx);
+      } catch (err) {
+        console.error(`FAIL ${err.message}`);
+        process.exitCode = 1;
+        return;
+      }
       if (!snap) {
         console.log(`no snapshot yet at ${statsPath(ctx)} — run one cycle`);
         return;

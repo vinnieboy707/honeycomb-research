@@ -202,3 +202,42 @@ test('since rows refuse a change when one reading has no number', () => {
   assert.match(dex.change, /refused/);
   assert.equal(rows.find((r) => r.label === 'facts').change, '+1');
 });
+
+// A corrupt data/stats.json must not look like a missing one: the gate and
+// `cli stats` would otherwise pass on a file nobody can read.
+test('loadSnapshot returns null for a missing file and throws "unreadable" for a corrupt one', async () => {
+  const { loadSnapshot } = await import('../src/statsnap.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-snap-'));
+  try {
+    const config = { ...baseConfig, dataDir: dir };
+    assert.equal(loadSnapshot({ config }), null);
+    fs.writeFileSync(statsPath({ config }), '{ not json');
+    assert.throws(() => loadSnapshot({ config }), /unreadable/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('cli stats and check:stats exit 1 with "unreadable" on a corrupt snapshot, and cli stats exits 0 on a missing one', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-snap-cli-'));
+  const env = { ...process.env, RESEARCH_DATA_DIR: dir, RESEARCH_DB: path.join(dir, 'db.sqlite'), RESEARCH_ALERTS: '0' };
+  const run = (file, args) => spawnSync(process.execPath, [path.join(baseConfig.root, file), ...args], { env, encoding: 'utf8', timeout: 60000 });
+  try {
+    const missing = run('src/cli.js', ['stats']);
+    assert.equal(missing.status, 0, missing.stderr);
+    assert.match(missing.stdout, /no snapshot yet/);
+
+    fs.writeFileSync(path.join(dir, 'stats.json'), '{ not json');
+    const cli = run('src/cli.js', ['stats']);
+    assert.equal(cli.status, 1, `cli stats exited ${cli.status}: ${cli.stdout}${cli.stderr}`);
+    assert.match(cli.stdout + cli.stderr, /unreadable/);
+    assert.doesNotMatch(cli.stdout, /no snapshot yet/);
+
+    const gate = run('scripts/check-stats.js', []);
+    assert.equal(gate.status, 1, `check:stats exited ${gate.status}`);
+    assert.match(gate.stdout + gate.stderr, /unreadable/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

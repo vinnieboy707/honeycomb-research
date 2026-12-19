@@ -127,7 +127,7 @@ export const config = {
 
   // Caps and floors. These decide whether a niche is real for him.
   caps: {
-    positionUsd: num('CAP_POSITION_USD', 250),
+    positionUsd: num('CAP_POSITION_USD', 250), // not enforced: only src/niche.js reads it, and the loop does not call that
     tradeUsd: num('CAP_TRADE_USD', 2500),
     dailyUsd: num('CAP_DAILY_USD', 10000),
     gasUnitsPerRoundTrip: num('GAS_UNITS_PER_ROUND_TRIP', 300000),

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- A corrupt `data/stats.json` is reported as "unreadable snapshot" and `cli stats` and `check:stats` exit 1 on it; only a missing file reads as "no snapshot yet" (R-CORE-1).
+- The provenance tests refuse a chain read with `code_present: false` and `code_bytes > 0`, which catches the planted provenance bug (R-TEST-1, part).
+- `src/niche.js`, `src/config.js` and `.env.example` no longer claim the loop enforces `CAP_POSITION_USD`; nothing calls `evaluateNiche` (R-CORE-2, comment only).
 - Kit 1.0.4: the pre-push hook checks only the commits a push brings, so merging main into a branch no longer blocks the push.
 
 ### Added

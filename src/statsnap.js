@@ -277,10 +277,22 @@ export function formatRules(rows) {
   return rows.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.rule}: ${r.text}`).join('\n');
 }
 
+// Reads the committed snapshot (data/stats.json). Returns null only when the
+// file does not exist; a file that exists but cannot be read or parsed throws
+// an Error whose message starts "unreadable snapshot", so a corrupt file is
+// never reported as a missing one.
 export function loadSnapshot(ctx) {
+  const file = statsPath(ctx);
+  let text;
   try {
-    return JSON.parse(fs.readFileSync(statsPath(ctx), 'utf8'));
-  } catch {
-    return null;
+    text = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    if (err?.code === 'ENOENT') return null;
+    throw new Error(`unreadable snapshot at ${file}: ${err.message}`, { cause: err });
+  }
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    throw new Error(`unreadable snapshot at ${file}: ${err.message}`, { cause: err });
   }
 }

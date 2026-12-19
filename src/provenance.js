@@ -28,6 +28,9 @@ export function loadChainReads(file) {
   return { doc, map };
 }
 
+// One row per stated address: ok only when data/chain-reads.json holds a read
+// on the document's chain with code_present === true, code_bytes > 0, a block
+// and a read time; every other case is a refusal row with the reason.
 export function checkProvenance({ docsDir, readsPath }) {
   const { doc, map } = loadChainReads(readsPath);
   const files = fs.readdirSync(docsDir).filter((f) => f.endsWith('.md')).sort();
