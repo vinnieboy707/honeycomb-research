@@ -74,14 +74,7 @@
           "note": "claude: planted provenance bug now caught; released claim"
         }
       ],
-      "estimateMin": 240,
-      "claim": {
-        "agent": "claude",
-        "device": "claude-cloud",
-        "branch": "claude/ready-fixes-1",
-        "at": "2026-12-19T04:48:09Z",
-        "expires": "2026-12-19T08:48:09Z"
-      }
+      "estimateMin": 240
     },
     {
       "id": "final-pass-2-code-files-state-no-purpose-and-6-a",
