@@ -29,6 +29,50 @@
       "owner": "claude",
       "progress": [],
       "estimateMin": 10
+    },
+    {
+      "id": "final-pass-cli-stats-exits-0-on-a-corrupt-stats-",
+      "title": "Final pass: cli stats exits 0 on a corrupt stats snapshot",
+      "state": "open",
+      "opened": "2026-12-19T01:21:13Z",
+      "next": "src/statsnap.js loadSnapshot returns null on any read or JSON error, so 'node src/cli.js stats' prints 'no snapshot yet' and exits 0 when data/stats.json is '{ not json' (final-pass tool 'cli stats', break.write). Make loadSnapshot tell a missing file (null) from an unreadable one (throw), have 'stats' exit 1 on the latter, add a test in test/stats.test.js, then 'final-pass <v> --agent freebuff --dry --only tools' must show 7/7 tools break",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 20
+    },
+    {
+      "id": "final-pass-offline-suite-catches-19-of-55-mutant",
+      "title": "Final pass: offline suite catches 19 of 55 mutants and misses a planted provenance bug",
+      "state": "open",
+      "opened": "2026-12-19T01:21:13Z",
+      "next": "final-pass --dry --list on 2026-12-19: 36 of 55 automatic mutants survive (35% killed, needs 80%): run.js 3, rivals.js 3, ingest.js 3, facts.js 3, scripts/check-stats.js 3, statsnap.js 2, stats.js 2, report.js 2, prices.js 2, plans.js 2, docs/extract.js 2, cycle.js 2, config.js 2, alert.js 2, provenance.js 1, docs/claims.js 1, backlog.js 1. Planted bug src/provenance.js 'read.code_present !== true' -> '=== undefined' is not caught: test/provenance.test.js only tries code_present false with code_bytes 0; add a read with code_present false and code_bytes > 0. Then write tests that kill the listed survivors file by file (see the --list output); equivalent mutants only go in finalPass.waive with a reviewer's reason",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 240
+    },
+    {
+      "id": "final-pass-2-code-files-state-no-purpose-and-6-a",
+      "title": "Final pass: 2 code files state no purpose and 6 are named by no test",
+      "state": "open",
+      "opened": "2026-12-19T01:21:13Z",
+      "next": "Add a purpose line (opening comment, 4+ words) to src/db.js and src/stats.js. Add tests that name scripts/check-stats.js, scripts/test-run.js, src/backlog.js, src/ingest.js, src/run.js, src/stats.js (ingest.js and run.js need the mocked chain in test/helpers/mockChain.js); use finalPass.untested only with an honest reason. Check with 'final-pass <v> --agent freebuff --dry --only files'",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 120
+    },
+    {
+      "id": "final-pass-kit-docs-name-files-that-do-not-exist",
+      "title": "Final pass: kit docs name files that do not exist on main",
+      "state": "open",
+      "opened": "2026-12-19T01:21:13Z",
+      "next": "Kit owner: 9 doc references point at nothing on main: FINAL.md in .agents/AGENTS-BLOCK.md:42, AGENTS.md:44, CONTRIBUTING.md:87/90/94/97, RELEASING.md:95 (FINAL.md lives only on the final branch), and RELEASING.md:28 provenance.json, RELEASING.md:50 HANDOFF.md (made per release under handoff/releases/<v>/). Fix in /home/claude/kit (name the final branch's file as 'FINAL.md on the final branch' outside backticks, or teach docReferences those forms), recopy byte-identical, rerun 'final-pass <v> --dry --only files'. Do not edit the kit copies here",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 30
     }
   ]
 }

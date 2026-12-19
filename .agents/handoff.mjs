@@ -14,6 +14,7 @@
 //   node .agents/handoff.mjs note    --agent <a> --item <id|none> --did "<what>" --next "<next>" [--docs "<files>"] [--verify "<cmd → result>"] [--done "<proof>"]
 //   node .agents/handoff.mjs wrapup  --agent <a> [--no-test]             # session end: committed, pushed, logged, documented
 //   node .agents/handoff.mjs release-check <version> [--no-gates]       # release gate (read-only)
+//   node .agents/handoff.mjs final-pass <version> --agent claude        # Claude's last word: tools break, tests fail, files do what they say
 //   node .agents/handoff.mjs release-finish <version>                   # provenance + roll the log; prints the tag line
 //   node .agents/handoff.mjs audit   [--all] [--list]                    # strict: syntax, conflicts, silent errors
 //   node .agents/handoff.mjs check                                       # ledger + log + claims well-formed (CI/trigger)
@@ -26,7 +27,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.0.4';
+export const KIT_VERSION = '1.1.0';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -423,7 +424,7 @@ function commitsMissingTrailers(since) {
 export function prePush(stdinText) {
   const problems = [];
   for (const line of String(stdinText || '').split('\n').filter(Boolean)) {
-    const [, localSha, , remoteSha] = line.split(' ');
+    const [, localSha, remoteRef, remoteSha] = line.split(' ');
     if (!localSha || /^0+$/.test(localSha)) continue; // deleting a branch
     // Only the commits this push brings to the remote: anything the remote already has (main merged into a branch,
     // another agent's pushed work) was checked when it was pushed, or predates the protocol.
@@ -435,8 +436,40 @@ export function prePush(stdinText) {
       const [sha, subject, agent, item, device] = s.split('\x1f');
       if (!String(agent || '').trim() || !String(item || '').trim() || !String(device || '').trim()) problems.push(`${sha.slice(0, 8)} "${subject}" has no Agent/Device/Work-Item trailers (committed without the hooks). Amend it with a handoff entry before pushing.`);
     }
+    // Straight to main (Freebuff's normal road): the files this push changes must parse and hold no conflict markers.
+    // Silent errors are listed but do not stop the push; release-check stops the version on them.
+    if (remoteRef === `refs/heads/${CFG.defaultBranch}`) {
+      const from = remoteSha && !/^0+$/.test(remoteSha) && git(['cat-file', '-e', `${remoteSha}^{commit}`]).ok ? remoteSha : git(['merge-base', localSha, `origin/${CFG.defaultBranch}`]).out;
+      const files = (from ? git(['diff', '--name-only', '--diff-filter=AM', `${from}..${localSha}`]).out : '').split('\n').filter(Boolean).filter((f) => !matchAny(f, CFG.auditIgnore));
+      const a = auditBlobs(localSha, files);
+      for (const f of a.conflicts) problems.push(`${f}: merge conflict markers (pushing to ${CFG.defaultBranch})`);
+      for (const f of a.syntax) problems.push(`${f} (pushing to ${CFG.defaultBranch}: it must parse)`);
+      if (a.silent.length) console.error(`! ${a.silent.length} silent error(s) in files this push changes; release-check will stop the version on them:\n  ${a.silent.slice(0, 5).join('\n  ')}`);
+    }
   }
   return { ok: !problems.length, problems };
+}
+
+// The audit on a commit's content (not the working tree), for the push check.
+function auditBlobs(sha, files) {
+  const out = { conflicts: [], syntax: [], silent: [] };
+  if (!files.length) return out;
+  const tmp = fs.mkdtempSync(path.join((process.env.TMPDIR || '/tmp'), 'push-audit-'));
+  try {
+    for (const f of files) {
+      const r = spawnSync('git', ['show', `${sha}:${f}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
+      if (r.status !== 0 || r.stdout.length > 2e6 || r.stdout.includes(0)) continue;
+      const text = r.stdout.toString('utf8');
+      if (conflictMarkers(text)) out.conflicts.push(f);
+      out.silent.push(...silentErrors(f, text));
+      const abs = path.join(tmp, f);
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, r.stdout);
+      const se = syntaxErrorAt(abs, f);
+      if (se) out.syntax.push(`${f}: ${se}`);
+    }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  return out;
 }
 
 // guard-bash: a Claude Code PreToolUse hook. It refuses the two ways an agent can skip the hooks.
@@ -567,8 +600,8 @@ export function silentErrors(file, text) {
   return hits;
 }
 export function conflictMarkers(text) { return /^<{7} /m.test(text) && /^>{7} /m.test(text) && /^={7}\s*$/m.test(text); }
-function syntaxError(file) {
-  const abs = p(file);
+function syntaxError(file) { return syntaxErrorAt(p(file), file); }
+function syntaxErrorAt(abs, file) {
   if (/\.(c|m)?js$/.test(file)) { const r = spawnSync(process.execPath, ['--check', abs], { encoding: 'utf8' }); return r.status === 0 ? null : (r.stderr || '').split('\n').find((l) => /Error/.test(l)) || 'does not parse'; }
   if (/\.json$/.test(file)) { try { JSON.parse(fs.readFileSync(abs, 'utf8')); return null; } catch (e) { return e.message; } }
   if (/\.py$/.test(file)) { const r = spawnSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])', abs], { encoding: 'utf8' }); return r.status === 0 || r.error ? null : (r.stderr || '').trim().split('\n').pop(); }
@@ -645,6 +678,7 @@ function releaseChecks(version, { gates = true } = {}) {
   for (const f of CFG.requiredFiles) add(`file ${f}`, fs.existsSync(p(f)), fs.existsSync(p(f)) ? 'present' : 'missing');
   for (const f of CFG.recommendedFiles) add(`file ${f}`, fs.existsSync(p(f)), fs.existsSync(p(f)) ? 'present' : 'missing (owner choice: pick a licence)', true);
   auditChecks(git(['ls-files']).out.split('\n').filter(Boolean), add);
+  finalPassCheck(version, add);
   const secrets = secretScan();
   add('no secrets tracked', !secrets.length, secrets.length ? secrets.slice(0, 4).join(' | ') : 'no key patterns in tracked files');
   // Promotion rule: a version replaces the current one only if it passes every gate the last release passed.
@@ -704,6 +738,348 @@ function cmdCheck() {
   console.log(`✓ handoff: ledger, ${listEntries(10000).length} log entries and hooks well-formed`);
 }
 
+// ---- final pass: Claude's proof before a version is called done ----------------------------------------------------
+// Freebuff is the agent that is around the most, so it pushes straight to main. Claude's part is the last word on a
+// version: before release-check lets it out, `final-pass` proves three things in a scratch copy of HEAD:
+//   1. every tool can break   – each listed tool passes when healthy and FAILS when its input or dependency is broken
+//   2. every test can fail    – each test file goes red when a canary is planted in it (so it is really run), and the
+//                               suite goes red on planted bugs and on most automatic mutations of the code it covers
+//   3. every file does what it says – each code file states its purpose, is exercised by a test (or says why not),
+//                               every path and npm script the docs name exists, and every listed claim's command passes
+// The record goes to handoff/final-pass/<version>.json; release-check refuses a version without a passing one by Claude.
+const FINAL_DEFAULT = {
+  tools: [], // [{name, run, break: {write: {"path": "content"}, remove: ["path"], env: {K: "v"}, args: "--x"}, healthy: true}]
+  tests: [], // [{name, run, files: [globs], perFile: "node --test {file}", targets: [globs], plant: [{file, find, replace}]}]
+  claims: [], // [{file, says, verify}] — verify runs in the scratch copy and must exit 0
+  untested: {}, // {"path": "why no test exercises it"}
+  waive: [], // ["file:line:operator"] surviving mutants a reviewer judged equivalent (the code means the same either way)
+  mutantsPerFile: 3,
+  maxTargets: 20,
+  maxTestFiles: 200,
+  minKill: 0.8, // share of automatic mutants the suite must kill; every planted bug must be killed
+  timeoutSec: 600,
+  link: ['node_modules', '.venv', 'venv'], // untracked dependency folders shared into the scratch copy (never .env)
+  scope: null, // globs that must state a purpose and be exercised (default: codeGlobs minus tests and auditIgnore)
+  testGlobs: ['**/*.test.*', '**/*.spec.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/test_*.py', '**/*_test.py', '**/*.t.sol'],
+  record: 'handoff/final-pass',
+  exclude: ['.agents/**', '.githooks/**', 'handoff/**'], // the kit proves itself with its own suite (.agents/test)
+};
+const FP = { ...FINAL_DEFAULT, ...(CFG.finalPass || {}) };
+const isTestFile = (f) => matchAny(f, FP.testGlobs);
+const excluded = (f) => matchAny(f, CFG.auditIgnore) || matchAny(f, FP.exclude);
+
+function scratchCopy() {
+  const dir = fs.mkdtempSync(path.join((process.env.TMPDIR || '/tmp'), 'final-pass-'));
+  const r = git(['worktree', 'add', '-q', '--detach', dir, 'HEAD']);
+  if (!r.ok) die(`could not make a scratch copy of HEAD: ${r.err}`);
+  const links = [];
+  for (const l of FP.link) {
+    // dependency folders at the root and one or two levels down (ingest/app/node_modules), never secrets
+    const found = spawnSync('find', ['.', '-maxdepth', '3', '-name', l, '-not', '-path', '*/node_modules/*/*', '-prune'], { cwd: ROOT, encoding: 'utf8' }).stdout || '';
+    for (const rel of found.split('\n').map((s) => s.replace(/^\.\//, '')).filter(Boolean)) {
+      if (git(['ls-files', '--error-unmatch', rel]).ok || fs.existsSync(path.join(dir, rel))) continue;
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.symlinkSync(path.join(ROOT, rel), path.join(dir, rel));
+      links.push(rel);
+    }
+  }
+  const reset = () => {
+    git(['checkout', '-q', '--', '.'], { cwd: dir });
+    git(['clean', '-fdq', ...links.flatMap((l) => ['-e', l])], { cwd: dir });
+  };
+  const drop = () => { git(['worktree', 'remove', '--force', dir]); fs.rmSync(dir, { recursive: true, force: true }); };
+  return { dir, reset, drop, links };
+}
+function runIn(dir, cmd, env = {}) {
+  const e = { ...process.env, ...env };
+  delete e.HANDOFF_ROOT; delete e.GIT_DIR; delete e.GIT_INDEX_FILE;
+  delete e.NODE_TEST_CONTEXT; // when this runs under node --test, a nested runner would report to the outer one and exit 0
+  const t0 = Date.now();
+  const r = spawnSync(cmd, { cwd: dir, shell: true, encoding: 'utf8', env: e, timeout: FP.timeoutSec * 1000, maxBuffer: 64 * 1024 * 1024 });
+  const lines = ((r.stdout || '') + (r.stderr || '')).trim().split('\n').filter(Boolean);
+  const tail = (r.status !== 0 && lines.filter((l) => /error|fail|not ok|cannot|refused/i.test(l) && !/^# (fail|pass) 0$/.test(l.trim())).slice(-1)[0]) || lines.slice(-1)[0] || '';
+  return { exit: r.status, timedOut: !!(r.error && r.error.code === 'ETIMEDOUT'), seconds: Math.round((Date.now() - t0) / 1000), tail: tail.slice(0, 160) };
+}
+const red = (r) => r.exit !== 0; // a timeout (exit null) counts as red too: the suite did not pass
+
+// 1. tools can break. The kit's own `check` is always on the list, broken by a ledger that is not JSON.
+function proveTools(s) {
+  const tools = [{ name: 'handoff check', run: 'node .agents/handoff.mjs check', break: { write: { [CFG.ledger]: '{ not json' } } }, ...FP.tools];
+  return tools.map((t) => {
+    const out = { name: t.name, run: t.run };
+    s.reset();
+    if (t.healthy !== false) { const h = runIn(s.dir, t.run); out.healthy = h; if (red(h)) { out.ok = false; out.why = `fails even when healthy: ${h.tail}`; return out; } }
+    const b = t.break || {};
+    if (!b.write && !b.remove && !b.env && !b.args) { out.ok = false; out.why = 'no way to break it is listed (break.write, break.remove, break.env or break.args)'; return out; }
+    for (const [f, text] of Object.entries(b.write || {})) { fs.mkdirSync(path.dirname(path.join(s.dir, f)), { recursive: true }); fs.writeFileSync(path.join(s.dir, f), text); }
+    for (const f of b.remove || []) fs.rmSync(path.join(s.dir, f), { recursive: true, force: true });
+    const r = runIn(s.dir, b.args ? `${t.run} ${b.args}` : t.run, b.env || {});
+    out.broken = r;
+    out.ok = red(r);
+    out.why = out.ok ? `broke as it should (exit ${r.exit})` : `cannot break: exit 0 with broken input (${r.tail})`;
+    s.reset();
+    return out;
+  });
+}
+
+// A failing first line that each runner treats as a red test file.
+function canary(file, text) {
+  const lines = text.split('\n');
+  let at = lines[0] && lines[0].startsWith('#!') ? 1 : 0;
+  if (/\.py$/.test(file)) {
+    while (at < lines.length && /^\s*(from __future__ import|#|"""|$)/.test(lines[at])) at++;
+    lines.splice(at, 0, 'raise RuntimeError("final-pass canary: this test file must go red")');
+  } else if (/\.(c|m)?[jt]sx?$/.test(file)) {
+    lines.splice(at, 0, 'throw new Error("final-pass canary: this test file must go red");');
+  } else if (/\.t\.sol$/.test(file)) {
+    const i = lines.findIndex((l) => /function\s+(setUp|test\w*)\s*\([^)]*\)[^{]*\{/.test(l));
+    if (i < 0) return null;
+    lines.splice(i + 1, 0, '        revert("final-pass canary");');
+  } else if (/\.(sh|bash)$/.test(file)) {
+    lines.splice(at, 0, 'echo "final-pass canary" >&2; exit 1');
+  } else return null;
+  return lines.join('\n');
+}
+
+// Automatic mutants: one small change on one code line, the kind of slip a test should notice.
+const OPS = [
+  ['=== to !==', /===/g, '!=='], ['!== to ===', /!==/g, '==='],
+  ['== to !=', /(?<![=!<>])==(?!=)/g, '!='], ['!= to ==', /!=(?!=)/g, '=='],
+  ['>= to <', /(?<![=>])>=/g, '<'], ['<= to >', /(?<![<=])<=(?!>)/g, '>'],
+  [' > to <=', / > /g, ' <= '], [' < to >=', / < /g, ' >= '],
+  ['&& to ||', /&&/g, '||'], ['|| to &&', /\|\|(?!=)/g, '&&'],
+  ['true to false', /\btrue\b/g, 'false'], ['false to true', /\bfalse\b/g, 'true'],
+  ['True to False', /\bTrue\b/g, 'False'], ['False to True', /\bFalse\b/g, 'True'],
+  [' and to or', / and /g, ' or '], [' or to and', / or /g, ' and '],
+  ['+ 1 to - 1', /\+ 1\b/g, '- 1'], ['- 1 to + 1', /- 1\b/g, '+ 1'],
+];
+const inQuotes = (line, i) => { let q = null; for (let k = 0; k < i; k++) { const c = line[k]; if (q) { if (c === '\\') k++; else if (c === q) q = null; } else if (c === '"' || c === "'" || c === '`') q = c; } return !!q; };
+const isCommentLine = (l) => /^\s*(\/\/|\*|\/\*|#|--)/.test(l) || !l.trim();
+export function mutantsFor(file, text) {
+  const py = /\.py$/.test(file);
+  const out = [];
+  text.split('\n').forEach((line, n) => {
+    if (isCommentLine(line) || /^\s*(import|from|require|export \* from|#include|pragma)\b/.test(line)) return;
+    for (const [op, re, to] of OPS) {
+      if (py && /===|!==|&&|\|\||true|false/.test(op)) continue;
+      if (!py && /True|False| and | or /.test(op)) continue;
+      for (const m of line.matchAll(re)) {
+        if (inQuotes(line, m.index)) continue;
+        const mutated = line.slice(0, m.index) + to + line.slice(m.index + m[0].length);
+        out.push({ file, line: n + 1, op, from: line.trim().slice(0, 100), to: mutated.trim().slice(0, 100), apply: (t) => { const ls = t.split('\n'); ls[n] = mutated; return ls.join('\n'); } });
+        break; // one mutant per operator per line
+      }
+    }
+  });
+  return out;
+}
+const seeded = (key) => { let h = crypto.createHash('sha256').update(key).digest(); let i = 0; return () => { if (i >= 28) { h = crypto.createHash('sha256').update(h).digest(); i = 0; } const v = h.readUInt32BE(i) / 0x100000000; i += 4; return v; }; };
+function pick(list, n, key) { const rnd = seeded(key); const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
+
+function scopeFiles(tracked) {
+  return tracked.filter((f) => (FP.scope ? matchAny(f, FP.scope) : matchAny(f, CFG.codeGlobs)) && !excluded(f) && !isTestFile(f));
+}
+
+// 2. tests can fail.
+function proveTests(s, tracked, key) {
+  const suites = FP.tests.length ? FP.tests : CFG.test ? [{ name: 'test', run: CFG.test }] : [];
+  if (!suites.length) return [{ name: 'tests', ok: false, why: 'no test command: set "test" or finalPass.tests in .agents/config.json' }];
+  return suites.map((t) => {
+    const out = { name: t.name, run: t.run, canaries: [], mutants: [], planted: [] };
+    s.reset();
+    const base = runIn(s.dir, t.run);
+    out.baseline = base;
+    if (red(base)) { out.ok = false; out.why = `suite is red before anything is planted: ${base.tail}`; return out; }
+    // a. every test file is really run: a canary in it turns the run red
+    const files = tracked.filter((f) => (t.files ? matchAny(f, t.files) : isTestFile(f)) && !excluded(f));
+    for (const f of files.slice(0, FP.maxTestFiles)) {
+      const text = fs.readFileSync(path.join(s.dir, f), 'utf8');
+      const c = canary(f, text);
+      if (c == null) { out.canaries.push({ file: f, ok: null, why: 'no canary for this kind of file' }); continue; }
+      fs.writeFileSync(path.join(s.dir, f), c);
+      const r = runIn(s.dir, t.perFile ? t.perFile.replace('{file}', f) : t.run);
+      out.canaries.push({ file: f, ok: red(r), why: red(r) ? 'went red' : 'stayed green: this file is never run or its failures are swallowed' });
+      s.reset();
+    }
+    const skipped = files.length - Math.min(files.length, FP.maxTestFiles);
+    // b. planted bugs must all be caught
+    for (const pl of t.plant || []) {
+      const abs = path.join(s.dir, pl.file);
+      const text = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
+      if (text == null || !text.includes(pl.find)) { out.planted.push({ ...pl, ok: false, why: 'the text to replace is not in the file any more' }); continue; }
+      fs.writeFileSync(abs, text.replace(pl.find, pl.replace));
+      const r = runIn(s.dir, t.run);
+      out.planted.push({ file: pl.file, find: pl.find, ok: red(r), why: red(r) ? 'caught' : 'not caught: the suite passes with this bug in it' });
+      s.reset();
+    }
+    // c. automatic mutants on the code the suite covers
+    const targets = (t.targets ? tracked.filter((f) => matchAny(f, t.targets) && !isTestFile(f)) : scopeFiles(tracked)).filter((f) => /\.((c|m)?[jt]sx?|py|sol)$/.test(f));
+    for (const f of pick(targets, FP.maxTargets, `${key}:${t.name}`)) {
+      const text = fs.readFileSync(path.join(s.dir, f), 'utf8');
+      for (const m of pick(mutantsFor(f, text), FP.mutantsPerFile, `${key}:${f}`)) {
+        const id = `${m.file}:${m.line}:${m.op}`;
+        if (FP.waive.includes(id)) { out.mutants.push({ id, ok: true, waived: true }); continue; }
+        fs.writeFileSync(path.join(s.dir, f), m.apply(text));
+        const r = runIn(s.dir, t.run);
+        out.mutants.push({ id, from: m.from, to: m.to, ok: red(r) });
+        s.reset();
+      }
+    }
+    const auto = out.mutants.filter((m) => !m.waived);
+    const killed = auto.filter((m) => m.ok).length;
+    out.killRate = auto.length ? killed / auto.length : null;
+    const deadCanaries = out.canaries.filter((c) => c.ok === false);
+    const missedPlants = out.planted.filter((x) => !x.ok);
+    const why = [];
+    if (!files.length) why.push('no test files found');
+    if (deadCanaries.length) why.push(`${deadCanaries.length} test file(s) cannot fail: ${deadCanaries.slice(0, 3).map((c) => c.file).join(', ')}`);
+    if (skipped) why.push(`${skipped} test file(s) over the ${FP.maxTestFiles}-file limit were not checked`);
+    if (missedPlants.length) why.push(`${missedPlants.length} planted bug(s) not caught`);
+    if (auto.length && out.killRate < FP.minKill) why.push(`caught ${killed} of ${auto.length} mutants (${Math.round(out.killRate * 100)}%, needs ${Math.round(FP.minKill * 100)}%)`);
+    if (!auto.length && !(t.plant || []).length) why.push('no mutants or planted bugs: list targets or plant');
+    out.ok = !why.length;
+    out.why = why.length ? why.join('; ') : `${files.length} test files go red with a canary; ${killed}/${auto.length} mutants and ${out.planted.length} planted bugs caught`;
+    return out;
+  });
+}
+
+// 3. files do what they say.
+const PURPOSE_WORDS = 4;
+export function purposeLine(file, text) {
+  const head = text.split('\n').slice(0, 25);
+  for (const l of head) {
+    const m = l.match(/^\s*(?:\/\/+|#+(?!!)|\*|\/\*+|--|<!--|"""|''')\s*(.*?)\s*(?:\*\/|-->|"""|''')?\s*$/);
+    if (!m) continue;
+    const words = m[1].replace(/^(SPDX-License-Identifier|eslint|@ts-|prettier|noqa|type:|pylint|-\*-|coding[:=]).*$/i, '').split(/\s+/).filter((w) => /[A-Za-z]{2,}/.test(w));
+    if (words.length >= PURPOSE_WORDS) return m[1];
+  }
+  const doc = text.match(/^\s*(?:"""|''')([\s\S]*?)(?:"""|''')/); // a Python module docstring
+  if (doc && doc[1].split(/\s+/).filter((w) => /[A-Za-z]{2,}/.test(w)).length >= PURPOSE_WORDS) return doc[1].trim().split('\n')[0];
+  return null;
+}
+const DOC_PATH = /`([A-Za-z0-9_.][A-Za-z0-9_./-]*\/[A-Za-z0-9_.-]+|[A-Za-z0-9_-]+\.(?:md|json|js|mjs|cjs|ts|py|sh|sol|sql|yml|yaml|toml))`/g;
+export function docReferences(file, text) {
+  const out = [];
+  let inFence = false;
+  text.split('\n').forEach((l, n) => {
+    if (/^\s*```/.test(l)) { inFence = !inFence; return; }
+    if (inFence) return; // example code: commands and output, not claims about this repo's files
+    for (const m of l.matchAll(DOC_PATH)) {
+      const ref = m[1].replace(/[.,:;]+$/, '');
+      if (/[<>*{}$]|^https?:|^\.{0,2}\/?$|@|^[a-z]+:\/\//.test(ref) || /^(node_modules|origin|refs|claude|freebuff)\//.test(ref)) continue;
+      if (/^[\w.-]+\/[\w-]+$/.test(ref) && !fs.existsSync(p(ref.split('/')[0]))) continue; // owner/repo or a branch name, not a path here
+      out.push({ line: n + 1, ref });
+    }
+    for (const m of l.matchAll(/`npm run ([A-Za-z0-9:_-]+)/g)) out.push({ line: n + 1, script: m[1] });
+  });
+  return out;
+}
+function nearestPackage(dir) { for (let d = dir; ; d = path.dirname(d)) { const f = path.join(d, 'package.json'); if (fs.existsSync(f)) return f; if (d === ROOT || d === path.dirname(d)) return null; } }
+
+function proveFiles(s, tracked) {
+  const scope = scopeFiles(tracked);
+  const tests = tracked.filter((f) => isTestFile(f) && !excluded(f));
+  const testText = tests.map((f) => { try { return fs.readFileSync(p(f), 'utf8'); } catch { return ''; } }).join('\n'); // unreadable test file: it names nothing
+  const noPurpose = [];
+  const unexercised = [];
+  const review = [];
+  for (const f of scope) {
+    let text = '';
+    try { text = fs.readFileSync(p(f), 'utf8'); } catch { continue; } // tracked but deleted locally: audit reports it
+    const purpose = purposeLine(f, text);
+    if (!purpose) noPurpose.push(f);
+    const stem = path.basename(f).replace(/\.[^.]+$/, '');
+    const esc = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const named = new RegExp(`['"\`/\\\\.]${esc}(?:\\.[a-z]+)?['"\`)\\s]|\\bimport ${esc}\\b`).test(testText) || testText.includes(f);
+    if (!named && !FP.untested[f]) unexercised.push(f);
+    review.push({ file: f, says: purpose, exercised: named ? 'named by a test' : FP.untested[f] ? `untested: ${FP.untested[f]}` : 'no test names it' });
+  }
+  const badRefs = [];
+  for (const d of tracked.filter((f) => f.endsWith('.md') && matchAny(f, CFG.docGlobs) && !matchAny(f, CFG.auditIgnore) && !f.startsWith('handoff/'))) {
+    let text = '';
+    try { text = fs.readFileSync(p(d), 'utf8'); } catch { continue; } // deleted locally: nothing to read
+    for (const r of docReferences(d, text)) {
+      if (r.script) {
+        const pkg = nearestPackage(path.dirname(p(d)));
+        let scripts = {};
+        try { scripts = pkg ? JSON.parse(fs.readFileSync(pkg, 'utf8')).scripts || {} : {}; } catch { scripts = {}; } // a broken package.json fails the syntax audit already
+        if (!scripts[r.script]) badRefs.push(`${d}:${r.line}: npm run ${r.script} (no such script${pkg ? ` in ${path.relative(ROOT, pkg)}` : ''})`);
+      } else {
+        const ref = r.ref.replace(/^\.\//, '');
+        const here = path.join(path.dirname(d), ref);
+        const exists = [ref, here].some((c) => fs.existsSync(p(c))) || tracked.some((t) => t === ref || t.endsWith(`/${ref}`) || t.startsWith(`${ref}/`));
+        if (!exists) badRefs.push(`${d}:${r.line}: ${r.ref} does not exist`);
+      }
+    }
+  }
+  const claims = FP.claims.map((c) => { s.reset(); const r = runIn(s.dir, c.verify); return { file: c.file, says: c.says, verify: c.verify, ok: !red(r), tail: r.tail }; });
+  s.reset();
+  const why = [];
+  if (noPurpose.length) why.push(`${noPurpose.length} file(s) do not say what they do: ${noPurpose.slice(0, 3).join(', ')}`);
+  if (unexercised.length) why.push(`${unexercised.length} file(s) no test names: ${unexercised.slice(0, 3).join(', ')}`);
+  if (badRefs.length) why.push(`${badRefs.length} doc reference(s) point at nothing: ${badRefs.slice(0, 2).join(' | ')}`);
+  const failedClaims = claims.filter((c) => !c.ok);
+  if (failedClaims.length) why.push(`${failedClaims.length} claim(s) fail: ${failedClaims.slice(0, 2).map((c) => `${c.file} "${c.says}"`).join(' | ')}`);
+  return { ok: !why.length, why: why.length ? why.join('; ') : `${scope.length} files state a purpose and are named by a test; docs and ${claims.length} claims check out`, noPurpose, unexercised, badRefs, claims, review };
+}
+
+function cmdFinalPass() {
+  const version = argv[1];
+  if (!version || version.startsWith('--')) die('usage: final-pass <version> --agent claude [--only tools|tests|files] [--dry]', 2);
+  const agent = agentArg();
+  const device = deviceName();
+  const dry = has('--dry');
+  if (agent !== 'claude' && !dry) die('the final pass is Claude\'s part (Freebuff and Chenzo can run it with --dry to see where it stands)', 2);
+  const only = flag('--only');
+  const head = git(['rev-parse', 'HEAD']).out;
+  const tracked = git(['ls-files']).out.split('\n').filter(Boolean);
+  const s = scratchCopy();
+  let proofs;
+  try {
+    proofs = {
+      tools: !only || only === 'tools' ? proveTools(s) : null,
+      tests: !only || only === 'tests' ? proveTests(s, tracked, `${version}:${head}`) : null,
+      files: !only || only === 'files' ? proveFiles(s, tracked) : null,
+    };
+  } finally { s.drop(); }
+  const checks = [];
+  const add = (name, ok, detail) => checks.push({ name, ok, detail });
+  for (const t of proofs.tools || []) add(`tool ${t.name}`, t.ok, t.why);
+  for (const t of proofs.tests || []) add(`tests ${t.name}`, t.ok, t.why);
+  if (proofs.files) add('files do what they say', proofs.files.ok, proofs.files.why);
+  const ok = !only && checks.every((c) => c.ok);
+  if (!dry) {
+    const rec = { version, commit: head, agent, device, at: iso(), kit: KIT_VERSION, ok, linked: s.links, proofs };
+    fs.mkdirSync(p(FP.record), { recursive: true });
+    const f = path.join(FP.record, `${version}.json`);
+    fs.writeFileSync(p(f), JSON.stringify(rec, null, 2) + '\n');
+    console.log(`record: ${f} (${ok ? 'passing' : 'not passing'}; commit it with a handoff note)`);
+  }
+  if (has('--list')) {
+    for (const t of proofs.tests || []) for (const m of t.mutants.filter((x) => !x.ok)) console.log(`survived ${m.id}: ${m.from}  →  ${m.to}`);
+    if (proofs.files) for (const l of [...proofs.files.noPurpose.map((f) => `no purpose line: ${f}`), ...proofs.files.unexercised.map((f) => `no test names: ${f}`), ...proofs.files.badRefs]) console.log(l);
+  }
+  report(`FINAL PASS ${version}${only ? ` (${only} only)` : ''}`, checks);
+}
+
+// release-check: the version needs Claude's passing final pass, made on this code (only handoff/ may change after it).
+function finalPassCheck(version, add) {
+  const f = path.join(FP.record, `${version}.json`);
+  if (!fs.existsSync(p(f))) { add('final pass by Claude', false, `no ${f}: Claude runs node .agents/handoff.mjs final-pass ${version} --agent claude`); return; }
+  let rec;
+  try { rec = JSON.parse(fs.readFileSync(p(f), 'utf8')); } catch (e) { add('final pass by Claude', false, `${f} is not JSON: ${e.message}`); return; }
+  const problems = [];
+  if (rec.agent !== 'claude') problems.push(`made by ${rec.agent}, not claude`);
+  if (!rec.ok) problems.push('it did not pass');
+  if (rec.version !== version) problems.push(`it is for ${rec.version}`);
+  if (!rec.commit || !git(['merge-base', '--is-ancestor', rec.commit, 'HEAD']).ok) problems.push(`its commit ${String(rec.commit).slice(0, 8)} is not in this history`);
+  else {
+    const changed = git(['diff', '--name-only', `${rec.commit}..HEAD`]).out.split('\n').filter(Boolean).filter((x) => !x.startsWith('handoff/'));
+    if (changed.length) problems.push(`code changed after it: ${changed.slice(0, 3).join(', ')}${changed.length > 3 ? ` and ${changed.length - 3} more` : ''} — run it again`);
+  }
+  add('final pass by Claude', !problems.length, problems.length ? problems.join('; ') : `${rec.at} on ${rec.device}, commit ${rec.commit.slice(0, 8)}`);
+}
+
 function runHook(name, r) {
   if (r.ok) return process.exit(0);
   console.error(`✗ ${name} refused (shared handoff rules, AGENTS.md):`);
@@ -725,6 +1101,7 @@ if (isMain) {
     case 'wrapup': cmdWrapup(); break;
     case 'release-check': cmdReleaseCheck(); break;
     case 'release-finish': cmdReleaseFinish(); break;
+    case 'final-pass': cmdFinalPass(); break;
     case 'check': cmdCheck(); break;
     case 'audit': cmdAudit(); break;
     case 'pre-commit': runHook('commit', preCommit()); break;

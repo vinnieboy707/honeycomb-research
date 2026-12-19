@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Handoff kit 1.1.0: Claude's final pass (tools can break, tests can fail, files do what they say) gates every
+  release; Freebuff pushes straight to main and the push must parse.
 - Shared Claude + Freebuff handoff protocol (kit 1.0.0): `AGENTS.md`, `CONTRIBUTING.md`, `RELEASING.md`,
   `SECURITY.md`, the ledger `OPEN-WORK.json`, `handoff/` (log, device profiles, baseline), the tool
   `.agents/handoff.mjs` with its tests, and the git hooks in `.githooks/`.

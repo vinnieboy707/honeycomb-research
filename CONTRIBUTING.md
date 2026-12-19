@@ -9,8 +9,8 @@ enforce the parts a machine can check; `AGENTS.md` section 0 is the short form.
 | Who | Goal | Owns |
 |---|---|---|
 | Chenzo (owner) | decides what ships, holds every key and every money move | merges, deploys, tags, secrets, spending |
-| Claude session (VP) | one ledger item per session, built, tested, documented, handed off | code, tests, docs, research, PRs |
-| Freebuff | one ledger item per session, same rules | code, tests, docs, PRs |
+| Claude session (VP) | one ledger item per session, built, tested, documented, handed off; the final pass on every version | code, tests, docs, research, pull requests, the final pass |
+| Freebuff | one ledger item per session, same rules; the agent around the most | code, tests, docs, pushes straight to `main` |
 | Helper cells | one goal and one report, reviewed before close | never commit to a shared branch directly |
 
 Never: deploy, send, publish, move money, change branch protection or print a secret. Those are Chenzo's.
@@ -36,7 +36,10 @@ Never: deploy, send, publish, move money, change branch protection or print a se
 
 ## 3. Work
 
-- One item per branch: `claude/<item>` or `freebuff/<item>`.
+- Freebuff pushes straight to `main` (it is around the most, so its work should land at once). The push to `main`
+  is refused if a file it changes does not parse or holds conflict markers; silent errors are listed and stop the
+  version at release. Freebuff may use a `freebuff/<item>` branch when a change needs review.
+- Claude works on `claude/<item>` branches and opens a pull request that waits on Chenzo's yes.
 - Every test stand-in has a real counterpart that is also exercised.
 - On a failure try another route; on a success verify by a second route (a remote read, a second source).
 - Commands written for Chenzo are one line.
@@ -69,12 +72,30 @@ node .agents/handoff.mjs note --agent <you> --item <id|none> --did "<what change
 7. **Trailers:** every commit on the branch names its agent, device and item.
 8. **Tests:** the repo's test command passes.
 
-Then open the pull request (it waits on Chenzo's yes) and end your last entry's `next` with what the reviewer must do.
+Then, for Claude, open the pull request (it waits on Chenzo's yes) and end your last entry's `next` with what the
+reviewer must do. Freebuff's work is already on `main` once wrap-up passes.
 
 ## 6. Release a version
 
-See `RELEASING.md`. In short: `release-check <version>` must pass every check, including the strict audit over the
-whole repository, every lint/type/build gate in `.agents/config.json`, and every gate the previous release passed.
+See `RELEASING.md`. In short: Claude's final pass proves every tool can break, every test can fail and every file
+does what it says; then `release-check <version>` must pass every check, including that final pass, the strict audit
+over the whole repository, every lint/type/build gate in `.agents/config.json`, and every gate the previous release
+passed.
+
+## 7. The `final` branch, together
+
+`final` holds the goal (`FINAL.md`) and the strictest settings. Claude and Freebuff build towards it the same way as
+any other work:
+
+1. Each gap in `FINAL.md`'s "Gap to final" table is a ledger item whose id starts with `final-`. Claim it on `main`
+   like any item; two agents never take the same gap.
+2. The fix lands on `main` (Freebuff pushes it, Claude opens a pull request), with a handoff note on every commit.
+3. Whoever closes a `final-…` item brings `main` into `final` (`git checkout final && git merge main`), updates the
+   gap's row in `FINAL.md` with the command and its result, and writes a handoff note for that commit too.
+4. On `final`, run `node .agents/handoff.mjs final-pass final --agent <you> --dry` and paste what still fails into
+   the gap table. Claude records the pass (`--agent claude`, no `--dry`) when the table is empty.
+5. The goal text in `FINAL.md` is a draft until Chenzo approves it. Agents add evidence and close gaps; they do not
+   change the goal.
 
 ## Files
 
@@ -83,6 +104,7 @@ whole repository, every lint/type/build gate in `.agents/config.json`, and every
 | `OPEN-WORK.json` | the ledger: items, their next action, their claim |
 | `handoff/log/*.md` | one entry per commit, never edited |
 | `handoff/releases/<version>/` | provenance and the handoff roll-up of each release |
+| `handoff/final-pass/<version>.json` | Claude's final-pass record: what was proven, on which commit and device |
 | `.agents/handoff.mjs` | the tool and the hooks' logic (no dependencies) |
 | `.agents/config.json` | this repo's test command, release gates and version file |
 | `.githooks/` | pre-commit, commit-msg, pre-push |
