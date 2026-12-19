@@ -35,11 +35,23 @@
       "title": "Final pass: cli stats exits 0 on a corrupt stats snapshot",
       "state": "open",
       "opened": "2026-12-19T01:21:13Z",
-      "next": "src/statsnap.js loadSnapshot returns null on any read or JSON error, so 'node src/cli.js stats' prints 'no snapshot yet' and exits 0 when data/stats.json is '{ not json' (final-pass tool 'cli stats', break.write). Make loadSnapshot tell a missing file (null) from an unreadable one (throw), have 'stats' exit 1 on the latter, add a test in test/stats.test.js, then 'final-pass <v> --agent freebuff --dry --only tools' must show 7/7 tools break",
+      "next": "write a failing test for a corrupt data/stats.json",
       "route": "not started",
       "owner": "claude",
-      "progress": [],
-      "estimateMin": 20
+      "progress": [
+        {
+          "at": "2026-12-19T04:43:47Z",
+          "note": "claude: chore: claim"
+        }
+      ],
+      "estimateMin": 20,
+      "claim": {
+        "agent": "claude",
+        "device": "claude-cloud",
+        "branch": "claude/ready-fixes-1",
+        "at": "2026-12-19T04:43:47Z",
+        "expires": "2026-12-19T08:43:47Z"
+      }
     },
     {
       "id": "final-pass-offline-suite-catches-19-of-55-mutant",
@@ -50,7 +62,14 @@
       "route": "not started",
       "owner": "claude",
       "progress": [],
-      "estimateMin": 240
+      "estimateMin": 240,
+      "claim": {
+        "agent": "claude",
+        "device": "claude-cloud",
+        "branch": "claude/ready-fixes-1",
+        "at": "2026-12-19T04:43:47Z",
+        "expires": "2026-12-19T08:43:47Z"
+      }
     },
     {
       "id": "final-pass-2-code-files-state-no-purpose-and-6-a",
@@ -204,7 +223,14 @@
       "route": "not started",
       "owner": "claude",
       "progress": [],
-      "estimateMin": 60
+      "estimateMin": 60,
+      "claim": {
+        "agent": "claude",
+        "device": "claude-cloud",
+        "branch": "claude/ready-fixes-1",
+        "at": "2026-12-19T04:43:47Z",
+        "expires": "2026-12-19T08:43:47Z"
+      }
     },
     {
       "id": "ready-chenzo-run-the-loop-to-30-samples-and-comm",
