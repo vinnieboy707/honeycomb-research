@@ -1,8 +1,10 @@
-// The stopping rule. An opportunity type clears the floor only when a measured
-// net profit after gas stays positive, with at least 30 samples, at a size his
-// caps can reach. The live pipeline uses this rule through plans.js: a plan
-// survives on the same three tests, and a plan that loses is closed with the
-// number that closed it.
+// A library stopping rule, tested in test/niche.test.js.
+// It is not called by the live loop: nothing in src/ imports evaluateNiche
+// (checked 2026-12-19). It returns ok only when a measured net profit after
+// gas is positive, with at least caps.minSamples samples, a measured
+// opportunity rate above zero, and a position no larger than caps.positionUsd. The loop's own rule is in
+// src/plans.js (evaluatePlans: samples >= minSamples and median net > 0); it
+// has no position-size test, so CAP_POSITION_USD is not enforced anywhere today.
 
 export function evaluateNiche({ key, name, netPerOpUsd, samples, opsPerMonth, positionUsd, caps }) {
   const problems = [];

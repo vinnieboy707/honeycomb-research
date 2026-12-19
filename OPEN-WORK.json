@@ -228,17 +228,22 @@
       "title": "Ready: niche.js claim is false, CAP_POSITION_USD unenforced",
       "state": "open",
       "opened": "2026-12-19T04:31:15Z",
-      "next": "verify: grep -rn evaluateNiche src shows a caller in src/plans.js, or the comment and .env.example stop claiming it; npm test passes (R-CORE-2). First step: call evaluateNiche from evaluatePlans with positionUsd = caps.tradeUsd, or rewrite the comment",
+      "next": "Chenzo: wire evaluateNiche in so the cap is enforced, or delete it?",
       "route": "not started",
       "owner": "claude",
-      "progress": [],
+      "progress": [
+        {
+          "at": "2026-12-19T04:45:42Z",
+          "note": "claude: niche.js comment says the loop does not call it and CAP_POSITION_USD is not enforced; config.js and .env.example say so too; a test keeps the comment true either way"
+        }
+      ],
       "estimateMin": 60,
       "claim": {
         "agent": "claude",
         "device": "claude-cloud",
         "branch": "claude/ready-fixes-1",
-        "at": "2026-12-19T04:43:47Z",
-        "expires": "2026-12-19T08:43:47Z"
+        "at": "2026-12-19T04:45:42Z",
+        "expires": "2026-12-19T08:45:42Z"
       }
     },
     {
