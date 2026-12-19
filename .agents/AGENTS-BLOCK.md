@@ -1,4 +1,4 @@
-<!-- handoff-protocol:start (kit 1.1.0) — keep this block first in AGENTS.md; every agent reads it before anything else -->
+<!-- handoff-protocol:start (kit 1.1.1) — keep this block first in AGENTS.md; every agent reads it before anything else -->
 ## 0. Shared handoff — every agent, every session (Claude sessions, Freebuff, Chenzo)
 
 This repository is worked by more than one agent. These rules stop two agents doing the same task twice. The git
