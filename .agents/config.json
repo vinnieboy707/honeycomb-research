@@ -22,6 +22,10 @@
       { "name": "cli stats", "run": "node src/cli.js stats", "break": { "write": { "data/stats.json": "{ not json" } } }
     ],
     "timeoutSec": 120,
+    "untested": { "eslint.config.js": "configuration of the lint gate (npx eslint on this branch), exercised by that gate, not by the offline suite" },
+    "minKill": 0.9,
+    "mutantsPerFile": 5,
+    "maxTargets": 40,
     "tests": [
       {
         "name": "offline suite",
