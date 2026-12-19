@@ -27,7 +27,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.2.0';
+export const KIT_VERSION = '1.2.1';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -1080,6 +1080,8 @@ export function functionsIn(file, text) {
   const exportedNames = new Set();
   for (const m of text.matchAll(/module\.exports\s*=\s*\{([^}]*)\}/g)) for (const n of m[1].split(',')) { const k = n.split(':')[0].trim(); if (/^[A-Za-z_$][\w$]*$/.test(k)) exportedNames.add(k); }
   for (const m of text.matchAll(/(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=/g)) exportedNames.add(m[1]);
+  // A file with no exports at all is a script (a browser page's script, a CLI): its top-level functions are its API.
+  const isScript = !/^\s*export\b|module\.exports|exports\.[\w$]+\s*=/m.test(text);
   const docAbove = (i) => {
     let j = i - 1;
     while (j >= 0 && /^\s*@/.test(lines[j])) j--; // decorators
@@ -1107,7 +1109,7 @@ export function functionsIn(file, text) {
       if ((m = l.match(/^(export\s+(?:default\s+)?)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/))
         || (m = l.match(/^(export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/))) {
         const name = m[2];
-        const exported = !!m[1] || exportedNames.has(name);
+        const exported = !!m[1] || exportedNames.has(name) || isScript;
         if (!exported) return; // module-private helpers are covered through the public ones that call them
         out.push({ name, line: i + 1, method: false, documented: docAbove(i) });
       }
@@ -1136,9 +1138,15 @@ function proveFunctions(tracked) {
     }
   }
   // Every `name()` the docs mention must be defined somewhere in this repository's code.
-  const allCode = tracked.filter((f) => /\.((c|m)?[jt]sx?|py|sol)$/.test(f) && !matchAny(f, CFG.auditIgnore));
+  // Anything this repo declares counts: JS/Python functions and methods, Solidity functions (interfaces too), errors,
+  // events and modifiers, and SQL functions.
+  const allCode = tracked.filter((f) => /\.((c|m)?[jt]sx?|py|sol|sql|html)$/.test(f) && !matchAny(f, CFG.auditIgnore));
   const anyDefined = new Set(defined);
-  for (const f of allCode) { let t = ''; try { t = fs.readFileSync(p(f), 'utf8'); } catch { continue; } for (const m of t.matchAll(/(?:function\s*\*?\s*|def\s+|(?:const|let|var)\s+|^\s+(?:async\s+)?)([A-Za-z_$][\w$]*)\s*(?:=|\()/gm)) anyDefined.add(m[1]); } // deleted locally: nothing to read
+  for (const f of allCode) {
+    let t = '';
+    try { t = fs.readFileSync(p(f), 'utf8'); } catch { continue; } // deleted locally: nothing to read
+    for (const m of t.matchAll(/(?:function\s*\*?\s*(?:[\w$]+\.)?|def\s+|(?:const|let|var)\s+|^\s+(?:async\s+)?|\b(?:error|event|modifier)\s+)([A-Za-z_$][\w$]*)\s*(?:=|\()/gim)) anyDefined.add(m[1]);
+  }
   const missing = [];
   for (const d of tracked.filter((f) => f.endsWith('.md') && matchAny(f, CFG.docGlobs) && !matchAny(f, CFG.auditIgnore) && !f.startsWith('handoff/'))) {
     let text = '';
