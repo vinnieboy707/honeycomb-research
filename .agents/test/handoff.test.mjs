@@ -62,7 +62,7 @@ const ledger = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'OPEN-WORK.jso
 // A small real project for the final pass: a library, its tests, and a test command that runs them.
 function project(dir, { extra = {}, testCmd = 'node --test test/*.test.mjs' } = {}) {
   const files = {
-    'lib/add.mjs': "// add.mjs adds two whole numbers and refuses anything else.\nexport function add(a, b) {\n  if (!Number.isInteger(a) || !Number.isInteger(b)) throw new TypeError('whole numbers only');\n  return a + b;\n}\nexport const isPositive = (n) => n > 0;\n",
+    'lib/add.mjs': "// add.mjs adds two whole numbers and refuses anything else.\nexport function add(a, b) {\n  if (!Number.isInteger(a) || !Number.isInteger(b)) throw new TypeError('whole numbers only');\n  return a + b;\n}\n// isPositive says whether a number is above zero.\nexport const isPositive = (n) => n > 0;\n",
     'test/add.test.mjs': "// add.test.mjs checks add() and isPositive() in lib/add.mjs.\nimport { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { add, isPositive } from '../lib/add.mjs';\ntest('adds', () => { assert.equal(add(2, 3), 5); assert.throws(() => add('1', 2)); assert.throws(() => add(1, '2')); });\ntest('sign', () => { assert.equal(isPositive(1), true); assert.equal(isPositive(0), false); });\n",
     ...extra,
   };
@@ -510,4 +510,31 @@ test('a Python test file with a module docstring goes red with its canary (real 
   const r = tool(dir, 'final-pass', '1.0.0', '--agent', 'claude', '--device', 'claude-cloud', '--dry', '--only', 'tests');
   assert.match(r.out, /✓ tests py\s+1 test files go red with a canary; 1\/1 mutants and 0 planted bugs caught/);
   assert.match(r.out, /· \S+ py: canary 1\/1 tests\/test_sign\.py/, 'progress is printed as it runs');
+});
+
+test('final pass checks every public function: it says what it does, a test calls it, and every function the docs name exists', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
+  project(dir, {
+    extra: {
+      'lib/more.mjs': '// more.mjs holds two helpers, one documented and one not.\n// double returns twice its input.\nexport function double(n) { return n * 2; }\n\nexport const silent = (n) => n;\nfunction hidden() { return 1; }\n',
+      'test/more.test.mjs': "// more.test.mjs checks double() in lib/more.mjs.\nimport { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { double } from '../lib/more.mjs';\ntest('double', () => assert.equal(double(2), 4));\n",
+      'README.md': '# README\n\nCall `add()` or `double()`; `triple()` was promised too.\n',
+    },
+  });
+  const r = tool(dir, 'final-pass', '1.0.0', '--agent', 'claude', '--device', 'claude-cloud', '--dry', '--only', 'functions', '--list');
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /function says nothing: lib\/more\.mjs:5: silent\(\)/);
+  assert.match(r.out, /no test calls: lib\/more\.mjs:5: silent\(\)/);
+  assert.match(r.out, /README\.md:3: `triple\(\)` is not defined in this repository/);
+  assert.doesNotMatch(r.out, /double\(\)|hidden|add\(\)` is not/, 'documented, called, private and defined functions pass');
+  assert.match(r.out, /✗ functions exist and say\s+1 of 4 public function\(s\) do not say what they do/);
+});
+
+test('Solidity: interface declarations are not this repo functions; public functions with a body are, and NatSpec counts as saying what they do', async () => {
+  const { functionsIn } = await import(TOOL);
+  const sol = 'interface IPool {\n  function flashLoanSimple(address a) external;\n}\ncontract C {\n  /// @notice run does the thing\n  function run(uint a) external returns (uint) {\n    return a;\n  }\n  function quiet() public {\n  }\n  function inner() internal {\n  }\n}\n';
+  assert.deepEqual(functionsIn('C.sol', sol).map((f) => `${f.name}:${f.documented}`), ['run:true', 'quiet:false']);
+  const py = 'def visible(a):\n    """visible returns a."""\n    return a\n\n\ndef _private():\n    return 1\n\n\n@decorator\ndef bare():\n    return 2\n';
+  assert.deepEqual(functionsIn('m.py', py).map((f) => `${f.name}:${f.documented}`), ['visible:true', 'bare:false']);
 });

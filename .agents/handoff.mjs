@@ -27,7 +27,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.1.1';
+export const KIT_VERSION = '1.2.0';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -763,6 +763,7 @@ const FINAL_DEFAULT = {
   testGlobs: ['**/*.test.*', '**/*.spec.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/test_*.py', '**/*_test.py', '**/*.t.sol'],
   record: 'handoff/final-pass',
   exclude: ['.agents/**', '.githooks/**', 'handoff/**'], // the kit proves itself with its own suite (.agents/test)
+  knownExternal: [], // functions the docs name that live outside this repo (a library's, a chain's), e.g. "balanceOf"
   generated: ['FINAL.md', 'provenance.json', 'HANDOFF.md', 'handoff/**'], // made at release or kept on `final`: a doc may name them
 };
 const FP = { ...FINAL_DEFAULT, ...(CFG.finalPass || {}) };
@@ -1071,9 +1072,96 @@ function proveFiles(s, tracked) {
   return { ok: !why.length, why: why.length ? why.join('; ') : `${scope.length} files state a purpose and are named by a test; docs and ${claims.length} claims check out`, noPurpose, unexercised, badRefs, claims, review };
 }
 
+// 4. functions do what they say: each public function exists where the docs say, states what it does in a comment or
+// docstring right above or inside it, and a test calls it by name.
+export function functionsIn(file, text) {
+  const lines = text.split('\n');
+  const out = [];
+  const exportedNames = new Set();
+  for (const m of text.matchAll(/module\.exports\s*=\s*\{([^}]*)\}/g)) for (const n of m[1].split(',')) { const k = n.split(':')[0].trim(); if (/^[A-Za-z_$][\w$]*$/.test(k)) exportedNames.add(k); }
+  for (const m of text.matchAll(/(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=/g)) exportedNames.add(m[1]);
+  const docAbove = (i) => {
+    let j = i - 1;
+    while (j >= 0 && /^\s*@/.test(lines[j])) j--; // decorators
+    return j >= 0 && /^\s*(\/\/|\*|\/\*\*|\*\/|#|\/\/\/)/.test(lines[j]) && !/^\s*(\/\/|#)\s*(eslint|noqa|type:|@ts-|prettier|pylint|istanbul|c8)/.test(lines[j]);
+  };
+  lines.forEach((l, i) => {
+    let m;
+    if (/\.py$/.test(file)) {
+      if ((m = l.match(/^(\s*)(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/))) {
+        const name = m[2];
+        if (name.startsWith('_')) return; // private by convention (and dunder methods)
+        let k = i + 1; while (k < lines.length && !/:\s*(#.*)?$/.test(lines[k - 1]) && k < i + 15) k++; // past a long signature
+        while (k < lines.length && !lines[k].trim()) k++;
+        const documented = /^\s*[rRuUbB]{0,2}("""|''')/.test(lines[k] || '') || docAbove(i);
+        out.push({ name, line: i + 1, method: m[1].length > 0, documented });
+      }
+    } else if (/\.sol$/.test(file)) {
+      const sig = lines.slice(i, i + 8).join(' ');
+      const body = sig.search(/[{;]/);
+      // a function that ends in `;` has no body: an interface's or an abstract declaration of someone else's code
+      if ((m = l.match(/^\s*function\s+([A-Za-z_]\w*)\s*\(/)) && body > -1 && sig[body] === '{' && /\b(public|external)\b/.test(sig.slice(0, body))) {
+        out.push({ name: m[1], line: i + 1, method: false, documented: docAbove(i) });
+      }
+    } else if (/\.(c|m)?[jt]sx?$/.test(file)) {
+      if ((m = l.match(/^(export\s+(?:default\s+)?)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/))
+        || (m = l.match(/^(export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/))) {
+        const name = m[2];
+        const exported = !!m[1] || exportedNames.has(name);
+        if (!exported) return; // module-private helpers are covered through the public ones that call them
+        out.push({ name, line: i + 1, method: false, documented: docAbove(i) });
+      }
+    }
+  });
+  return out;
+}
+function proveFunctions(tracked) {
+  progress('functions: exist, say what they do, a test calls them');
+  const scope = scopeFiles(tracked).filter((f) => /\.((c|m)?[jt]sx?|py|sol)$/.test(f));
+  const tests = tracked.filter((f) => isTestFile(f) && !excluded(f));
+  const testText = tests.map((f) => { try { return fs.readFileSync(p(f), 'utf8'); } catch { return ''; } }).join('\n'); // unreadable test file: it calls nothing
+  const defined = new Set();
+  const undocumented = [];
+  const uncalled = [];
+  let count = 0;
+  for (const f of scope) {
+    let text = '';
+    try { text = fs.readFileSync(p(f), 'utf8'); } catch { continue; } // tracked but deleted locally: audit reports it
+    for (const fn of functionsIn(f, text)) {
+      defined.add(fn.name);
+      if (fn.method && fn.name !== 'main') continue; // methods are checked through their class's callers; only top-level for doc/test
+      count++;
+      if (!fn.documented) undocumented.push(`${f}:${fn.line}: ${fn.name}()`);
+      if (!new RegExp(`\\b${fn.name.replace(/\$/g, '\\$')}\\b`).test(testText) && !FP.untested[f] && !FP.untested[`${f}#${fn.name}`]) uncalled.push(`${f}:${fn.line}: ${fn.name}()`);
+    }
+  }
+  // Every `name()` the docs mention must be defined somewhere in this repository's code.
+  const allCode = tracked.filter((f) => /\.((c|m)?[jt]sx?|py|sol)$/.test(f) && !matchAny(f, CFG.auditIgnore));
+  const anyDefined = new Set(defined);
+  for (const f of allCode) { let t = ''; try { t = fs.readFileSync(p(f), 'utf8'); } catch { continue; } for (const m of t.matchAll(/(?:function\s*\*?\s*|def\s+|(?:const|let|var)\s+|^\s+(?:async\s+)?)([A-Za-z_$][\w$]*)\s*(?:=|\()/gm)) anyDefined.add(m[1]); } // deleted locally: nothing to read
+  const missing = [];
+  for (const d of tracked.filter((f) => f.endsWith('.md') && matchAny(f, CFG.docGlobs) && !matchAny(f, CFG.auditIgnore) && !f.startsWith('handoff/'))) {
+    let text = '';
+    try { text = fs.readFileSync(p(d), 'utf8'); } catch { continue; } // deleted locally: nothing to read
+    let inFence = false;
+    text.split('\n').forEach((l, n) => {
+      if (/^\s*```/.test(l)) { inFence = !inFence; return; }
+      if (inFence) return;
+      for (const m of l.matchAll(/`(?:[\w$]+\.)*([A-Za-z_$][\w$]*)\(\)`/g)) {
+        if (!anyDefined.has(m[1]) && !FP.knownExternal.includes(m[1])) missing.push(`${d}:${n + 1}: ${m[0]} is not defined in this repository`);
+      }
+    });
+  }
+  const why = [];
+  if (undocumented.length) why.push(`${undocumented.length} of ${count} public function(s) do not say what they do: ${undocumented.slice(0, 2).join(', ')}`);
+  if (uncalled.length) why.push(`${uncalled.length} of ${count} public function(s) no test calls: ${uncalled.slice(0, 2).join(', ')}`);
+  if (missing.length) why.push(`${missing.length} function(s) the docs name do not exist: ${missing.slice(0, 2).join(' | ')}`);
+  return { ok: !why.length, why: why.length ? why.join('; ') : `${count} public functions say what they do and a test calls each; every function the docs name exists`, count, undocumented, uncalled, missing };
+}
+
 function cmdFinalPass() {
   const version = argv[1];
-  if (!version || version.startsWith('--')) die('usage: final-pass <version> --agent claude [--only tools|tests|files] [--dry]', 2);
+  if (!version || version.startsWith('--')) die('usage: final-pass <version> --agent claude [--only tools|tests|files|functions] [--dry]', 2);
   const agent = agentArg();
   const device = deviceName();
   const dry = has('--dry');
@@ -1088,6 +1176,7 @@ function cmdFinalPass() {
       tools: !only || only === 'tools' ? proveTools(s) : null,
       tests: !only || only === 'tests' ? proveTests(s, tracked, `${version}:${head}`) : null,
       files: !only || only === 'files' ? proveFiles(s, tracked) : null,
+      functions: !only || only === 'functions' ? proveFunctions(tracked) : null,
     };
   } finally { s.drop(); }
   const checks = [];
@@ -1095,6 +1184,7 @@ function cmdFinalPass() {
   for (const t of proofs.tools || []) add(`tool ${t.name}`, t.ok, t.why);
   for (const t of proofs.tests || []) add(`tests ${t.name}`, t.ok, t.why);
   if (proofs.files) add('files do what they say', proofs.files.ok, proofs.files.why);
+  if (proofs.functions) add('functions exist and say', proofs.functions.ok, proofs.functions.why);
   const ok = !only && checks.every((c) => c.ok);
   if (!dry) {
     const rec = { version, commit: head, agent, device, at: iso(), kit: KIT_VERSION, ok, linked: s.links, proofs };
@@ -1105,6 +1195,7 @@ function cmdFinalPass() {
   }
   if (has('--list')) {
     for (const t of proofs.tests || []) for (const m of t.mutants.filter((x) => !x.ok)) console.log(`survived ${m.id}: ${m.from}  →  ${m.to}`);
+    if (proofs.functions) for (const l of [...proofs.functions.undocumented.map((x) => `function says nothing: ${x}`), ...proofs.functions.uncalled.map((x) => `no test calls: ${x}`), ...proofs.functions.missing]) console.log(l);
     if (proofs.files) for (const l of [...proofs.files.noPurpose.map((f) => `no purpose line: ${f}`), ...proofs.files.unexercised.map((f) => `no test names: ${f}`), ...proofs.files.badRefs]) console.log(l);
   }
   report(`FINAL PASS ${version}${only ? ` (${only} only)` : ''}`, checks);
