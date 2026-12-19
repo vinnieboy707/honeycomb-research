@@ -86,3 +86,57 @@ The coverage thresholds (90 / 80 / 90) are a draft: **Chenzo to decide** the num
    SLSA Build L1 until a hosted builder exists.
 9. **Release artefacts** (`RELEASING.md`, "What professionally finished means here"): first tag (none exists yet),
    SBOM for shipped archives, a reproducible second build.
+10. **Every task to 100%** is in `READINESS.md` (generated 2026-12-19T04:29:00Z by Claude on commit cd68a25; score 54/100,
+   41 tasks with owner and verify line, 36 of them free "Ready" items in `OPEN-WORK.json`).
+
+## Building final together (Claude and Freebuff)
+
+The work is shared the same way as any other work (`CONTRIBUTING.md`, section 7):
+
+1. Each gap above is a ledger item in `OPEN-WORK.json` whose id starts with `final-`. It is claimed on `main` like
+   any item (`node .agents/handoff.mjs claim <id> --agent <you>`), so two agents never take the same gap.
+2. Fixes land on `main`: Freebuff pushes its fixes straight to `main` (the push must parse and hold no conflict
+   marker); Claude opens pull requests from `claude/<item>` branches.
+3. Whoever closes a gap merges `main` into `final`, updates that gap's row here with the command and its result,
+   and writes a handoff note for that commit (`node .agents/handoff.mjs note ...`).
+4. Freebuff checks where `final` stands with `node .agents/handoff.mjs final-pass final --agent freebuff --dry` and
+   pastes what still fails into the gap list.
+5. Claude records the pass (`final-pass final --agent claude`, no `--dry`) when the gap list is empty.
+6. The goal text above stays a draft until Chenzo approves it. Agents add evidence and close gaps; they do not
+   change the goal.
+
+## Final pass on final today
+
+`node .agents/handoff.mjs final-pass final --agent claude --dry --list`, 2026-12-19 on claude-cloud (Node v22.24.0),
+about 5 minutes, with this branch's stricter numbers (`minKill` 0.9, `mutantsPerFile` 5, `maxTargets` 40,
+`timeoutSec` 120):
+
+```
+FINAL PASS final · honeycomb-research · 2026-12-19T01:26:18Z
+  ✓ tool handoff check     broke as it should (exit 1)
+  ✓ tool stats regression gate (snapshot) broke as it should (exit 1)
+  ✓ tool stats regression gate (address provenance) broke as it should (exit 1)
+  ✓ tool test runner (scripts/test-run.js) broke as it should (exit 1)
+  ✓ tool cli backlog       broke as it should (exit 1)
+  ✓ tool cli rivals --last broke as it should (exit 1)
+  ✗ tool cli stats         cannot break: exit 0 with broken input ((Use `node --trace-warnings ...` to show where the warning was created))
+  ✗ tests offline suite    1 planted bug(s) not caught; caught 71 of 136 mutants (52%, needs 90%)
+  ✗ files do what they say 2 file(s) do not say what they do: src/db.js, src/stats.js; 7 file(s) no test names: eslint.config.js, scripts/check-stats.js, scripts/test-run.js; 3 doc reference(s) point at nothing: FINAL.md:68: package-lock.json does not exist | RELEASING.md:28: provenance.json does not exist
+```
+
+- Tools: 6 of 7 break as they should. `node src/cli.js stats` prints "no snapshot yet" and exits 0 when
+  `data/stats.json` is not JSON (ledger item `final-pass-cli-stats-exits-0-on-a-corrupt-stats-`).
+- Tests: all 17 test files go red with a canary. 71 of 136 mutants caught (52%, needs 90%); survivors by file:
+  src/venues.js 5, src/run.js 5, src/hypotheses.js 5, src/cli.js 5, src/ingest.js 4, src/cycle.js 4,
+  scripts/check-stats.js 4, src/rivals.js 3, src/prices.js 3, src/hub.js 3, src/config.js 3, 2 each in
+  src/statsnap.js, src/stats.js, src/simulate.js, src/rpc.js, src/report.js, src/docs/extract.js, src/alert.js, 1 each
+  in src/plans.js, src/measure.js, src/keccak.js, src/facts.js, src/docs/claims.js, src/db.js, src/backlog.js. The
+  planted bug in src/provenance.js (`code_present` check) is not caught (ledger item
+  `final-pass-offline-suite-catches-19-of-55-mutant`).
+- Files: src/db.js and src/stats.js state no purpose; no test names scripts/check-stats.js, scripts/test-run.js,
+  src/backlog.js, src/ingest.js, src/run.js, src/stats.js (ledger item
+  `final-pass-2-code-files-state-no-purpose-and-6-a`). After that run, `eslint.config.js` was listed in
+  `finalPass.untested` (it configures the lint gate and is exercised by that gate), and
+  `final-pass final --agent claude --dry --only files` agrees. Three doc references point at nothing: gap 1 above
+  names the lockfile still to be made, and `RELEASING.md` names the per-release provenance and handoff roll-up files
+  (kit text, ledger item `final-pass-kit-docs-name-files-that-do-not-exist`).

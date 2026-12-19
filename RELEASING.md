@@ -26,6 +26,7 @@ It must print `ALL CHECKS PASS`. Each row is one standard; the source is in brac
 | 11 | No secrets | no private-key block, raw 32-byte key, GitHub/AWS/OpenAI/Slack token or service JWT in tracked files |
 | 12 | Repo gates | every command in `.agents/config.json` `gates` exits 0: strict lint, type check, build, tests, dependency audit, the repo's own release check |
 | 13 | Beats or equals the last release | every gate the previous release passed (its `provenance.json`) still passes |
+| 14 | Final pass by Claude | `handoff/final-pass/<version>.json` exists, says it passed, was made by Claude, and no code changed after it (only `handoff/` may) |
 
 Rows 9 and 10 can be run alone at any time: `node .agents/handoff.mjs audit --all --list`.
 
@@ -40,14 +41,49 @@ Rows 9 and 10 can be run alone at any time: `node .agents/handoff.mjs audit --al
    [Conventional Commits 1.0.0].
 4. **Fix every error** the gate finds. A gate is never loosened, skipped or deleted to make a run pass; a check that
    cannot pass for a reason only Chenzo can change is reported to him with the exact one-line action.
-5. **Run `release-check <version>`** until it prints `ALL CHECKS PASS`. Write a handoff entry with
+5. **Claude's final pass.** `node .agents/handoff.mjs final-pass <version> --agent claude` (details below) must print
+   `ALL CHECKS PASS`. Commit its record with a handoff note. Any code change after it needs a new final pass.
+6. **Run `release-check <version>`** until it prints `ALL CHECKS PASS`. Write a handoff entry with
    `--verify "release-check <version> → ALL CHECKS PASS"`, commit and push.
-6. **Run `release-finish <version>`.** It reruns the gate, writes `handoff/releases/<version>/provenance.json`
+7. **Run `release-finish <version>`.** It reruns the gate, writes `handoff/releases/<version>/provenance.json`
    (commit, tools, every gate's result, artifact SHA-256: SLSA Build L1, honestly labelled as a local build) and
    `HANDOFF.md` (the roll-up of every entry since the last release), stages them and prints the one-line command
    that commits, tags and pushes.
-7. **Hand it to Chenzo.** The pull request (or the printed line) waits on his yes. He tags and pushes the tag. A
+8. **Hand it to Chenzo.** The pull request (or the printed line) waits on his yes. He tags and pushes the tag. A
    GitHub Release, if wanted, uses the changelog section as its notes.
+
+## The final pass: Claude's last word on a version
+
+Freebuff pushes straight to `main` because it is the agent around the most. Claude is better at the last check, so
+every version ends with Claude's final pass. It runs in a scratch copy of the commit (a temporary `git worktree`;
+dependency folders such as `node_modules` are linked in, `.env` never is), so the working tree is never touched.
+
+`node .agents/handoff.mjs final-pass <version> --agent claude [--list]` proves:
+
+| Proof | How it is shown | Fails when |
+|---|---|---|
+| Every tool can break | each tool in `finalPass.tools` passes when healthy, then runs with its input or dependency broken (`break.write`, `break.remove`, `break.env`, `break.args`) and must exit non-zero. The kit's own `check` is always on the list. | a tool exits 0 on broken input, or fails when healthy |
+| Every test can fail | the suite is green; then a canary (`throw`, `raise`, `revert`, `exit 1`) is planted in each test file in turn and the run must go red; every planted bug in `plant` must turn it red; and automatic mutants (`===`↔`!==`, `>=`→`<`, `&&`↔`\|\|`, `true`↔`false`, `+ 1`↔`- 1` and more, a few per file) must be caught at `minKill` (80% by default) | a test file stays green with a canary (it is never run, or its failures are swallowed), a planted bug survives, or too many mutants survive |
+| Every file does what it says | each code file states its purpose in its opening comment or docstring; a test names it (or `finalPass.untested` says why not); every path and `npm run` script the docs name exists; every `finalPass.claims` command (`{file, says, verify}`) passes | any of these is missing |
+| Every function does what it says | each public function (exported in JS, not `_private` in Python, `public`/`external` with a body in Solidity) has a comment, docstring or NatSpec saying what it does, and a test calls it by name; every `name()` the docs mention is defined in this repository (`finalPass.knownExternal` lists outside ones, such as a token's `balanceOf`). `--only functions` runs just this. | a public function says nothing, no test calls it, or the docs name a function that does not exist |
+
+`--list` prints each surviving mutant (`file:line:operator`, before and after), each file with no purpose line or no
+test, and each broken doc reference. A surviving mutant that changes nothing (the code means the same either way)
+goes in `finalPass.waive` with a reviewer's reason in the handoff note; anything else is a missing test.
+
+Freebuff and Chenzo can run the same pass with `--dry` to see where a version stands; only Claude's run writes the
+record that release-check reads. Configure it per repository in `.agents/config.json` under `finalPass`:
+
+```
+"finalPass": {
+  "tools": [{"name": "chronos doctor", "run": "node bin/chronos.cjs doctor", "break": {"remove": ["config/chain.json"]}}],
+  "tests": [{"name": "unit", "run": "npm test", "perFile": "node --test {file}", "targets": ["lib/**/*.cjs"],
+             "plant": [{"file": "lib/fees.cjs", "find": "fee * 2", "replace": "fee * 3"}]}],
+  "claims": [{"file": "lib/device.cjs", "says": "rejects an IP as a device name", "verify": "node -e \"...\""}],
+  "untested": {"scripts/one-off.mjs": "run once by hand in 2026-11, kept for the record"},
+  "minKill": 0.8, "mutantsPerFile": 3, "maxTargets": 20
+}
+```
 
 ## Promotion: when a version becomes the newest
 
@@ -58,9 +94,11 @@ release passed does not replace it, however many features it adds.
 ## The `final` branch
 
 Each repository has a `final` branch. Its `FINAL.md` states the goal, objective and vision of the finished product,
-and its configuration holds the strictest settings the project is working towards. `release-check` on `main` is
-measured against today's gates; `final` is the target those gates move towards, one release at a time. Changing
-`final` is Chenzo's decision.
+and its configuration holds the strictest settings the project is working towards, including a stricter final pass.
+`release-check` on `main` is measured against today's gates; `final` is the target those gates move towards, one
+release at a time. Claude and Freebuff build it together (`CONTRIBUTING.md` section 7): each gap is a `final-…`
+ledger item, fixes land on `main`, and whoever closes a gap brings `main` into `final` and updates the gap table. The
+goal text stays a draft until Chenzo approves it.
 
 ## What professionally finished means here
 
