@@ -35,13 +35,17 @@
       "title": "Final pass: cli stats exits 0 on a corrupt stats snapshot",
       "state": "open",
       "opened": "2026-12-19T01:21:13Z",
-      "next": "write a failing test for a corrupt data/stats.json",
+      "next": "rerun final-pass --only tools on HEAD, then tick R-CORE-1",
       "route": "not started",
       "owner": "claude",
       "progress": [
         {
           "at": "2026-12-19T04:43:47Z",
           "note": "claude: chore: claim"
+        },
+        {
+          "at": "2026-12-19T04:45:28Z",
+          "note": "claude: loadSnapshot throws 'unreadable snapshot' on a corrupt file; cli stats and check:stats exit 1 on it"
         }
       ],
       "estimateMin": 20,
@@ -49,8 +53,8 @@
         "agent": "claude",
         "device": "claude-cloud",
         "branch": "claude/ready-fixes-1",
-        "at": "2026-12-19T04:43:47Z",
-        "expires": "2026-12-19T08:43:47Z"
+        "at": "2026-12-19T04:45:28Z",
+        "expires": "2026-12-19T08:45:28Z"
       }
     },
     {

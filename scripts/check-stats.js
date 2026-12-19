@@ -10,7 +10,13 @@ import { collectState } from '../src/report.js';
 import { buildSnapshot, compareSnapshots, formatRules, allOk, loadSnapshot, statsPath } from '../src/statsnap.js';
 
 ensureDirs(config);
-const base = loadSnapshot({ config, db: null });
+let base;
+try {
+  base = loadSnapshot({ config, db: null });
+} catch (err) {
+  console.error(`FAIL snapshot: ${err.message}. Restore it from git or run one cycle.`);
+  process.exit(1);
+}
 if (!base) {
   console.error(`FAIL snapshot: no ${statsPath({ config })}. Run one cycle, then commit that file.`);
   process.exit(1);
