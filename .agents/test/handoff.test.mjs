@@ -538,3 +538,20 @@ test('Solidity: interface declarations are not this repo functions; public funct
   const py = 'def visible(a):\n    """visible returns a."""\n    return a\n\n\ndef _private():\n    return 1\n\n\n@decorator\ndef bare():\n    return 2\n';
   assert.deepEqual(functionsIn('m.py', py).map((f) => `${f.name}:${f.documented}`), ['visible:true', 'bare:false']);
 });
+
+test('function check: a script with no exports is all public; Solidity errors and events and SQL functions the docs name count as defined', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
+  project(dir, {
+    extra: {
+      'web/page.js': '// page.js draws the board in the browser.\n\nfunction draw(rows) { return rows.length; }\n',
+      'contracts/C.sol': '// C.sol is a contract with one custom error and one event.\ncontract C {\n  error BadPrice(uint p);\n  event Paid(uint a);\n}\n',
+      'db/f.sql': '-- f.sql defines one database function.\ncreate or replace function public.claim_next() returns void language sql as $$ select 1 $$;\n',
+      'README.md': '# README\n\nIt raises `BadPrice()`, emits `Paid()` and calls `claim_next()`.\n',
+    },
+  });
+  const r = tool(dir, 'final-pass', '1.0.0', '--agent', 'claude', '--device', 'claude-cloud', '--dry', '--only', 'functions', '--list');
+  assert.match(r.out, /function says nothing: web\/page\.js:3: draw\(\)/, 'a script function is checked');
+  assert.match(r.out, /no test calls: web\/page\.js:3: draw\(\)/);
+  assert.doesNotMatch(r.out, /is not defined in this repository/);
+});
