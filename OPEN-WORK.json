@@ -61,13 +61,17 @@
       "title": "Final pass: offline suite catches 19 of 55 mutants and misses a planted provenance bug",
       "state": "open",
       "opened": "2026-12-19T01:21:13Z",
-      "next": "rerun final-pass --only tests; mutant kill rate work stays open",
+      "next": "kill the 20 surviving mutants listed by final-pass --only tests --list (66 %, needs 80 %)",
       "route": "not started",
       "owner": "claude",
       "progress": [
         {
           "at": "2026-12-19T04:45:36Z",
           "note": "claude: provenance test refuses code_present false with code_bytes 10 (and three other half-reads); kills the planted provenance bug"
+        },
+        {
+          "at": "2026-12-19T04:48:09Z",
+          "note": "claude: planted provenance bug now caught; released claim"
         }
       ],
       "estimateMin": 240,
@@ -75,8 +79,8 @@
         "agent": "claude",
         "device": "claude-cloud",
         "branch": "claude/ready-fixes-1",
-        "at": "2026-12-19T04:45:36Z",
-        "expires": "2026-12-19T08:45:36Z"
+        "at": "2026-12-19T04:48:09Z",
+        "expires": "2026-12-19T08:48:09Z"
       }
     },
     {
@@ -236,14 +240,7 @@
           "note": "claude: niche.js comment says the loop does not call it and CAP_POSITION_USD is not enforced; config.js and .env.example say so too; a test keeps the comment true either way"
         }
       ],
-      "estimateMin": 60,
-      "claim": {
-        "agent": "claude",
-        "device": "claude-cloud",
-        "branch": "claude/ready-fixes-1",
-        "at": "2026-12-19T04:45:42Z",
-        "expires": "2026-12-19T08:45:42Z"
-      }
+      "estimateMin": 60
     },
     {
       "id": "ready-chenzo-run-the-loop-to-30-samples-and-comm",
