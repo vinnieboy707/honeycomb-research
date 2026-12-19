@@ -86,6 +86,8 @@ The coverage thresholds (90 / 80 / 90) are a draft: **Chenzo to decide** the num
    SLSA Build L1 until a hosted builder exists.
 9. **Release artefacts** (`RELEASING.md`, "What professionally finished means here"): first tag (none exists yet),
    SBOM for shipped archives, a reproducible second build.
+10. **Every task to 100%** is in `READINESS.md` (generated 2026-12-19T04:29:00Z by Claude on commit cd68a25; score 54/100,
+   41 tasks with owner and verify line, 36 of them free "Ready" items in `OPEN-WORK.json`).
 
 ## Building final together (Claude and Freebuff)
 
