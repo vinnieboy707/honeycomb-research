@@ -55,6 +55,34 @@ test('a read with no code or on the wrong chain does not satisfy provenance', ()
   }
 });
 
+// Each half of the code test must hold alone: a read that says "no code" is
+// refused even when it carries a byte count, and a read with zero bytes is
+// refused even when it says code is present.
+test('code_present false is refused even when code_bytes > 0, and code_bytes 0 is refused even when code_present is true', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-prov-'));
+  try {
+    const address = '0x1111111111111111111111111111111111111111';
+    fs.writeFileSync(path.join(dir, 'x.md'), `# X\n\nchain: base\n\nAddress ${address}.\n`);
+    const reads = path.join(dir, 'reads.json');
+    const base = { address, chain_id: 8453, block: 1, read_at: '2026-12-18T00:00:00Z' };
+    for (const read of [
+      { ...base, code_present: false, code_bytes: 10 },
+      { ...base, code_bytes: 10 },
+      { ...base, code_present: 'yes', code_bytes: 10 },
+      { ...base, code_present: true, code_bytes: 0 },
+    ]) {
+      fs.writeFileSync(reads, JSON.stringify({ taken_at: 'T', reads: [read] }));
+      const row = checkProvenance({ docsDir: dir, readsPath: reads }).rows[0];
+      assert.equal(row.ok, false, `accepted ${JSON.stringify(read)}`);
+      assert.match(row.message, /has no code, block or read time/);
+    }
+    fs.writeFileSync(reads, JSON.stringify({ taken_at: 'T', reads: [{ ...base, code_present: true, code_bytes: 10 }] }));
+    assert.equal(checkProvenance({ docsDir: dir, readsPath: reads }).rows[0].ok, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('addresses are read case-insensitively', () => {
   const mixed = 'x 0xAbCdEf0123456789abcdef0123456789ABCDEF01 and 0xabcdef0123456789abcdef0123456789abcdef01';
   assert.deepEqual(addressesInDoc(mixed), ['0xabcdef0123456789abcdef0123456789abcdef01']);

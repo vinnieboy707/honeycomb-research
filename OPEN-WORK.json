@@ -62,17 +62,22 @@
       "title": "Final pass: offline suite catches 19 of 55 mutants and misses a planted provenance bug",
       "state": "open",
       "opened": "2026-12-19T01:21:13Z",
-      "next": "final-pass --dry --list on 2026-12-19: 36 of 55 automatic mutants survive (35% killed, needs 80%): run.js 3, rivals.js 3, ingest.js 3, facts.js 3, scripts/check-stats.js 3, statsnap.js 2, stats.js 2, report.js 2, prices.js 2, plans.js 2, docs/extract.js 2, cycle.js 2, config.js 2, alert.js 2, provenance.js 1, docs/claims.js 1, backlog.js 1. Planted bug src/provenance.js 'read.code_present !== true' -> '=== undefined' is not caught: test/provenance.test.js only tries code_present false with code_bytes 0; add a read with code_present false and code_bytes > 0. Then write tests that kill the listed survivors file by file (see the --list output); equivalent mutants only go in finalPass.waive with a reviewer's reason",
+      "next": "rerun final-pass --only tests; mutant kill rate work stays open",
       "route": "not started",
       "owner": "claude",
-      "progress": [],
+      "progress": [
+        {
+          "at": "2026-12-19T04:45:36Z",
+          "note": "claude: provenance test refuses code_present false with code_bytes 10 (and three other half-reads); kills the planted provenance bug"
+        }
+      ],
       "estimateMin": 240,
       "claim": {
         "agent": "claude",
         "device": "claude-cloud",
         "branch": "claude/ready-fixes-1",
-        "at": "2026-12-19T04:43:47Z",
-        "expires": "2026-12-19T08:43:47Z"
+        "at": "2026-12-19T04:45:36Z",
+        "expires": "2026-12-19T08:45:36Z"
       }
     },
     {
