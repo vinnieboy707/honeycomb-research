@@ -20,20 +20,9 @@
       "proof": "audit --all lists 0 findings in .agents/test/handoff.test.mjs; node --test .agents/test/handoff.test.mjs 16/16"
     },
     {
-      "id": "add-a-lockfile-so-npm-audit-can-gate-releases",
-      "title": "Add a lockfile so npm audit can gate releases",
-      "state": "open",
-      "opened": "2026-12-18T19:56:22Z",
-      "next": "Chenzo decides: run 'npm i --package-lock-only' in honeycomb-research, commit package-lock.json, then add the gate {\"name\":\"dependency-audit\",\"run\":\"npm audit --audit-level=high\"} to .agents/config.json (today npm audit exits 1 with ENOLOCK; the repo has no npm dependencies)",
-      "route": "not started",
-      "owner": "claude",
-      "progress": [],
-      "estimateMin": 10
-    },
-    {
       "id": "final-pass-cli-stats-exits-0-on-a-corrupt-stats-",
       "title": "Final pass: cli stats exits 0 on a corrupt stats snapshot",
-      "state": "open",
+      "state": "done",
       "opened": "2026-12-19T01:21:13Z",
       "next": "rerun final-pass --only tools on HEAD, then tick R-CORE-1",
       "route": "not started",
@@ -46,16 +35,26 @@
         {
           "at": "2026-12-19T04:45:28Z",
           "note": "claude: loadSnapshot throws 'unreadable snapshot' on a corrupt file; cli stats and check:stats exit 1 on it"
+        },
+        {
+          "at": "2026-12-19T04:47:57Z",
+          "note": "claude: corrupt data/stats.json is reported unreadable; cli stats and check:stats exit 1"
         }
       ],
       "estimateMin": 20,
-      "claim": {
-        "agent": "claude",
-        "device": "claude-cloud",
-        "branch": "claude/ready-fixes-1",
-        "at": "2026-12-19T04:45:28Z",
-        "expires": "2026-12-19T08:45:28Z"
-      }
+      "closed": "2026-12-19T04:47:57Z",
+      "proof": "final-pass x --agent claude --dry --only tools: ALL CHECKS PASS, cli stats broke (exit 1) at 2026-12-19T04:45:29Z"
+    },
+    {
+      "id": "add-a-lockfile-so-npm-audit-can-gate-releases",
+      "title": "Add a lockfile so npm audit can gate releases",
+      "state": "open",
+      "opened": "2026-12-18T19:56:22Z",
+      "next": "Chenzo decides: run 'npm i --package-lock-only' in honeycomb-research, commit package-lock.json, then add the gate {\"name\":\"dependency-audit\",\"run\":\"npm audit --audit-level=high\"} to .agents/config.json (today npm audit exits 1 with ENOLOCK; the repo has no npm dependencies)",
+      "route": "not started",
+      "owner": "claude",
+      "progress": [],
+      "estimateMin": 10
     },
     {
       "id": "final-pass-offline-suite-catches-19-of-55-mutant",

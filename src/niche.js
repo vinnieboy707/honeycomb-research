@@ -5,7 +5,6 @@
 // opportunity rate above zero, and a position no larger than caps.positionUsd. The loop's own rule is in
 // src/plans.js (evaluatePlans: samples >= minSamples and median net > 0); it
 // has no position-size test, so CAP_POSITION_USD is not enforced anywhere today.
-
 export function evaluateNiche({ key, name, netPerOpUsd, samples, opsPerMonth, positionUsd, caps }) {
   const problems = [];
   if (!(samples >= caps.minSamples)) problems.push(`samples ${samples} < ${caps.minSamples}`);
