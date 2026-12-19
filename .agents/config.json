@@ -11,5 +11,30 @@
     { "name": "coverage", "run": "node --test --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=80 --test-coverage-functions=90 test/*.test.js" },
     { "name": "dependency-audit", "run": "npm audit --audit-level=high" }
   ],
-  "protocolStart": "b8db482a28fa3d31fe5a595112d100446f859bdc"
+  "protocolStart": "b8db482a28fa3d31fe5a595112d100446f859bdc",
+  "finalPass": {
+    "tools": [
+      { "name": "stats regression gate (snapshot)", "run": "npm run check:stats", "break": { "remove": ["data/stats.json"] } },
+      { "name": "stats regression gate (address provenance)", "run": "npm run check:stats", "break": { "remove": ["data/chain-reads.json"] } },
+      { "name": "test runner (scripts/test-run.js)", "run": "node scripts/test-run.js", "break": { "remove": ["test"] } },
+      { "name": "cli backlog", "run": "node src/cli.js backlog", "break": { "env": { "RESEARCH_DB": "/dev/null/research.sqlite" } } },
+      { "name": "cli rivals --last", "run": "node src/cli.js rivals --last", "break": { "args": "--days not-a-number" } },
+      { "name": "cli stats", "run": "node src/cli.js stats", "break": { "write": { "data/stats.json": "{ not json" } } }
+    ],
+    "timeoutSec": 120,
+    "tests": [
+      {
+        "name": "offline suite",
+        "run": "npm test",
+        "perFile": "node --test {file}",
+        "files": ["test/*.test.js"],
+        "targets": ["src/**/*.js", "scripts/*.js"],
+        "plant": [
+          { "file": "src/niche.js", "find": "netPerOpUsd <= 0", "replace": "netPerOpUsd < 0" },
+          { "file": "src/statsnap.js", "find": "add('facts total', cf >= bf,", "replace": "add('facts total', true," },
+          { "file": "src/provenance.js", "find": "read.code_present !== true", "replace": "read.code_present === undefined" }
+        ]
+      }
+    ]
+  }
 }

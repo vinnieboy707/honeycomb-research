@@ -5,6 +5,7 @@
 | `log/<time>-<agent>-<device>-<id>.md` | `node .agents/handoff.mjs note` before every commit | one entry per commit, never edited or deleted |
 | `baseline.json` | Chenzo or a release | what every workspace should match: kit version, Node major, version, required env names |
 | `releases/<version>/` | `release-finish` | `provenance.json` (gates, tools, hashes) and `HANDOFF.md` (the entries rolled up) |
+| `final-pass/<version>.json` | `final-pass <version> --agent claude` | what Claude proved on which commit and device: each tool broken, each test file's canary, each mutant and planted bug, each file's purpose and test |
 
 ## Entry format
 
