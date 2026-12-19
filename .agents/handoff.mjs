@@ -27,7 +27,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export const KIT_VERSION = '1.1.0';
+export const KIT_VERSION = '1.1.1';
 export const AGENTS = ['claude', 'freebuff', 'chenzo'];
 const ENTRY_RE = /^## (\S+) · agent: (\S+) · device: (\S+) · item: (\S+) · branch: (\S+)\s*$/m;
 const DEVICE_RE = /^[A-Za-z][A-Za-z0-9._-]{1,39}$/; // a name only: never an IP, a place or a person
@@ -763,8 +763,11 @@ const FINAL_DEFAULT = {
   testGlobs: ['**/*.test.*', '**/*.spec.*', '**/test/**', '**/tests/**', '**/__tests__/**', '**/test_*.py', '**/*_test.py', '**/*.t.sol'],
   record: 'handoff/final-pass',
   exclude: ['.agents/**', '.githooks/**', 'handoff/**'], // the kit proves itself with its own suite (.agents/test)
+  generated: ['FINAL.md', 'provenance.json', 'HANDOFF.md', 'handoff/**'], // made at release or kept on `final`: a doc may name them
 };
 const FP = { ...FINAL_DEFAULT, ...(CFG.finalPass || {}) };
+// A long run says what it is doing as it goes (on stderr, so the summary on stdout stays clean).
+const progress = (msg) => { if (!has('--quiet')) process.stderr.write(`· ${iso()} ${msg}\n`); };
 const isTestFile = (f) => matchAny(f, FP.testGlobs);
 const excluded = (f) => matchAny(f, CFG.auditIgnore) || matchAny(f, FP.exclude);
 
@@ -805,7 +808,8 @@ const red = (r) => r.exit !== 0; // a timeout (exit null) counts as red too: the
 // 1. tools can break. The kit's own `check` is always on the list, broken by a ledger that is not JSON.
 function proveTools(s) {
   const tools = [{ name: 'handoff check', run: 'node .agents/handoff.mjs check', break: { write: { [CFG.ledger]: '{ not json' } } }, ...FP.tools];
-  return tools.map((t) => {
+  return tools.map((t, ti) => {
+    progress(`tool ${ti + 1}/${tools.length}: ${t.name}`);
     const out = { name: t.name, run: t.run };
     s.reset();
     if (t.healthy !== false) { const h = runIn(s.dir, t.run); out.healthy = h; if (red(h)) { out.ok = false; out.why = `fails even when healthy: ${h.tail}`; return out; } }
@@ -823,11 +827,20 @@ function proveTools(s) {
 }
 
 // A failing first line that each runner treats as a red test file.
-function canary(file, text) {
+export function canary(file, text) {
   const lines = text.split('\n');
   let at = lines[0] && lines[0].startsWith('#!') ? 1 : 0;
   if (/\.py$/.test(file)) {
-    while (at < lines.length && /^\s*(from __future__ import|#|"""|$)/.test(lines[at])) at++;
+    // After comments, the module docstring (one line or many) and `from __future__` imports, which must come first.
+    const skipBlank = () => { while (at < lines.length && /^\s*(#.*)?$/.test(lines[at])) at++; };
+    skipBlank();
+    const open = lines[at] && lines[at].match(/^\s*[rRuUbB]{0,2}("""|''')/);
+    if (open) {
+      const rest = lines[at].slice(lines[at].indexOf(open[1]) + 3);
+      if (!rest.includes(open[1])) { at++; while (at < lines.length && !lines[at].includes(open[1])) at++; }
+      at++;
+    }
+    for (;;) { skipBlank(); if (lines[at] && /^\s*from __future__ import/.test(lines[at])) at++; else break; }
     lines.splice(at, 0, 'raise RuntimeError("final-pass canary: this test file must go red")');
   } else if (/\.(c|m)?[jt]sx?$/.test(file)) {
     lines.splice(at, 0, 'throw new Error("final-pass canary: this test file must go red");');
@@ -853,18 +866,43 @@ const OPS = [
   [' and to or', / and /g, ' or '], [' or to and', / or /g, ' and '],
   ['+ 1 to - 1', /\+ 1\b/g, '- 1'], ['- 1 to + 1', /- 1\b/g, '+ 1'],
 ];
-const inQuotes = (line, i) => { let q = null; for (let k = 0; k < i; k++) { const c = line[k]; if (q) { if (c === '\\') k++; else if (c === q) q = null; } else if (c === '"' || c === "'" || c === '`') q = c; } return !!q; };
-const isCommentLine = (l) => /^\s*(\/\/|\*|\/\*|#|--)/.test(l) || !l.trim();
+// Which characters of each line are code: not inside a comment, a string, a docstring or a template literal.
+export function codeMask(file, text) {
+  const py = /\.py$/.test(file);
+  const out = [];
+  let st = 'n'; let q = '';
+  for (const line of text.split('\n')) {
+    const mask = new Array(line.length).fill(false);
+    if (st === 'line' || (st === 's' && q !== '`')) st = 'n'; // line comments and ordinary strings end with the line
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (st === 'n') {
+        const three = line.slice(i, i + 3);
+        if (py && (three === '"""' || three === "'''")) { st = 'tri'; q = three; i += 2; continue; }
+        if (py ? c === '#' : line.startsWith('//', i)) { st = 'line'; break; }
+        if (!py && line.startsWith('/*', i)) { st = 'block'; i++; continue; }
+        if (c === '"' || c === "'" || (!py && c === '`')) { st = 's'; q = c; continue; }
+        mask[i] = true;
+      } else if (st === 'block') { if (line.startsWith('*/', i)) { st = 'n'; i++; } }
+      else if (st === 'tri') { if (line.startsWith(q, i)) { st = 'n'; i += 2; } }
+      else if (c === '\\') i++;
+      else if (c === q) st = 'n';
+    }
+    out.push(mask);
+  }
+  return out;
+}
 export function mutantsFor(file, text) {
   const py = /\.py$/.test(file);
   const out = [];
+  const masks = codeMask(file, text);
   text.split('\n').forEach((line, n) => {
-    if (isCommentLine(line) || /^\s*(import|from|require|export \* from|#include|pragma)\b/.test(line)) return;
+    if (!masks[n].some(Boolean) || /^\s*(import|from|require|export \* from|#include|pragma)\b/.test(line)) return;
     for (const [op, re, to] of OPS) {
       if (py && /===|!==|&&|\|\||true|false/.test(op)) continue;
       if (!py && /True|False| and | or /.test(op)) continue;
       for (const m of line.matchAll(re)) {
-        if (inQuotes(line, m.index)) continue;
+        if (!masks[n][m.index]) continue; // inside a comment, a string or a docstring: not code
         const mutated = line.slice(0, m.index) + to + line.slice(m.index + m[0].length);
         out.push({ file, line: n + 1, op, from: line.trim().slice(0, 100), to: mutated.trim().slice(0, 100), apply: (t) => { const ls = t.split('\n'); ls[n] = mutated; return ls.join('\n'); } });
         break; // one mutant per operator per line
@@ -886,24 +924,27 @@ function proveTests(s, tracked, key) {
   if (!suites.length) return [{ name: 'tests', ok: false, why: 'no test command: set "test" or finalPass.tests in .agents/config.json' }];
   return suites.map((t) => {
     const out = { name: t.name, run: t.run, canaries: [], mutants: [], planted: [] };
+    progress(`${t.name}: baseline run`);
     s.reset();
     const base = runIn(s.dir, t.run);
     out.baseline = base;
     if (red(base)) { out.ok = false; out.why = `suite is red before anything is planted: ${base.tail}`; return out; }
     // a. every test file is really run: a canary in it turns the run red
     const files = tracked.filter((f) => (t.files ? matchAny(f, t.files) : isTestFile(f)) && !excluded(f));
-    for (const f of files.slice(0, FP.maxTestFiles)) {
+    files.slice(0, FP.maxTestFiles).forEach((f, fi, arr) => {
+      progress(`${t.name}: canary ${fi + 1}/${arr.length} ${f}`);
       const text = fs.readFileSync(path.join(s.dir, f), 'utf8');
       const c = canary(f, text);
-      if (c == null) { out.canaries.push({ file: f, ok: null, why: 'no canary for this kind of file' }); continue; }
+      if (c == null) { out.canaries.push({ file: f, ok: null, why: 'no canary for this kind of file' }); return; }
       fs.writeFileSync(path.join(s.dir, f), c);
       const r = runIn(s.dir, t.perFile ? t.perFile.replace('{file}', f) : t.run);
       out.canaries.push({ file: f, ok: red(r), why: red(r) ? 'went red' : 'stayed green: this file is never run or its failures are swallowed' });
       s.reset();
-    }
+    });
     const skipped = files.length - Math.min(files.length, FP.maxTestFiles);
     // b. planted bugs must all be caught
     for (const pl of t.plant || []) {
+      progress(`${t.name}: planted bug in ${pl.file}`);
       const abs = path.join(s.dir, pl.file);
       const text = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
       if (text == null || !text.includes(pl.find)) { out.planted.push({ ...pl, ok: false, why: 'the text to replace is not in the file any more' }); continue; }
@@ -914,9 +955,13 @@ function proveTests(s, tracked, key) {
     }
     // c. automatic mutants on the code the suite covers
     const targets = (t.targets ? tracked.filter((f) => matchAny(f, t.targets) && !isTestFile(f)) : scopeFiles(tracked)).filter((f) => /\.((c|m)?[jt]sx?|py|sol)$/.test(f));
-    for (const f of pick(targets, FP.maxTargets, `${key}:${t.name}`)) {
+    // The sample depends only on the file's content, so two runs on unchanged code plant the same mutants.
+    const chosen = pick(targets, FP.maxTargets, `final-pass:${t.name}`);
+    chosen.forEach((f, fi) => {
       const text = fs.readFileSync(path.join(s.dir, f), 'utf8');
-      for (const m of pick(mutantsFor(f, text), FP.mutantsPerFile, `${key}:${f}`)) {
+      const sample = pick(mutantsFor(f, text), FP.mutantsPerFile, `${f}:${crypto.createHash('sha256').update(text).digest('hex')}`);
+      progress(`${t.name}: mutants in ${f} (${fi + 1}/${chosen.length})`);
+      for (const m of sample) {
         const id = `${m.file}:${m.line}:${m.op}`;
         if (FP.waive.includes(id)) { out.mutants.push({ id, ok: true, waived: true }); continue; }
         fs.writeFileSync(path.join(s.dir, f), m.apply(text));
@@ -924,7 +969,7 @@ function proveTests(s, tracked, key) {
         out.mutants.push({ id, from: m.from, to: m.to, ok: red(r) });
         s.reset();
       }
-    }
+    });
     const auto = out.mutants.filter((m) => !m.waived);
     const killed = auto.filter((m) => m.ok).length;
     out.killRate = auto.length ? killed / auto.length : null;
@@ -977,6 +1022,7 @@ export function docReferences(file, text) {
 function nearestPackage(dir) { for (let d = dir; ; d = path.dirname(d)) { const f = path.join(d, 'package.json'); if (fs.existsSync(f)) return f; if (d === ROOT || d === path.dirname(d)) return null; } }
 
 function proveFiles(s, tracked) {
+  progress('files: purpose lines, tests that name them, doc references, claims');
   const scope = scopeFiles(tracked);
   const tests = tracked.filter((f) => isTestFile(f) && !excluded(f));
   const testText = tests.map((f) => { try { return fs.readFileSync(p(f), 'utf8'); } catch { return ''; } }).join('\n'); // unreadable test file: it names nothing
@@ -1007,7 +1053,9 @@ function proveFiles(s, tracked) {
       } else {
         const ref = r.ref.replace(/^\.\//, '');
         const here = path.join(path.dirname(d), ref);
-        const exists = [ref, here].some((c) => fs.existsSync(p(c))) || tracked.some((t) => t === ref || t.endsWith(`/${ref}`) || t.startsWith(`${ref}/`));
+        const exists = [ref, here].some((c) => fs.existsSync(p(c))) || tracked.some((t) => t === ref || t.endsWith(`/${ref}`) || t.startsWith(`${ref}/`))
+          || matchAny(ref, FP.generated) || matchAny(path.basename(ref), FP.generated) // made at release, or kept on `final`
+          || ['final', CFG.defaultBranch].some((b) => git(['cat-file', '-e', `origin/${b}:${ref}`]).ok); // on the other long-lived branch
         if (!exists) badRefs.push(`${d}:${r.line}: ${r.ref} does not exist`);
       }
     }

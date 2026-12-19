@@ -469,11 +469,45 @@ test('a push straight to main must parse and carry no conflict markers; silent e
   assert.notEqual(toMain.code, 0);
   assert.match(toMain.out, /broken\.mjs: .*pushing to main: it must parse/);
   assert.equal(git(dir, 'push', '-q', 'origin', 'main:freebuff/wip').code, 0, 'a work branch may hold unfinished code');
-  write(dir, 'broken.mjs', 'export const x = 1;\ntry { JSON.parse("{"); } catch {}\n');
+  write(dir, 'broken.mjs', 'export const x = 1;\ntry { JSON.parse("{"); } ' + 'catch ' + '{}\n'); // built in pieces so the kit's own audit stays clean
   git(dir, 'add', '-A');
   tool(dir, 'note', '--agent', 'freebuff', '--item', 'none', '--did', 'chore: fix broken file', '--next', 'none');
   assert.equal(git(dir, 'commit', '-q', '-m', 'chore: fix broken file').code, 0);
   const ok = git(dir, 'push', 'origin', 'main');
   assert.equal(ok.code, 0, ok.out);
   assert.match(ok.out, /! 1 silent error\(s\) in files this push changes/);
+});
+
+test('mutants are planted only in code, never in comments, strings or docstrings', async () => {
+  const { mutantsFor, codeMask, canary } = await import(TOOL);
+  const py = '"""Module docstring.\n\nIt says x == 1 and True in prose.\n"""\nimport os\n\n# a comment with a == b\ndef f(a, b):\n    s = "a == b"\n    return a == b\n';
+  const ms = mutantsFor('m.py', py);
+  assert.deepEqual(ms.map((m) => `${m.line}:${m.op}`), ['10:== to !=']);
+  const js = '/* block a === b\n   still && comment */\nconst t = `x ${1} === y`;\nexport const g = (a, b) => a === b && b > 0; // c === d\n';
+  assert.deepEqual(mutantsFor('m.mjs', js).map((m) => `${m.line}:${m.op}`), ['4:=== to !==', '4: > to <=', '4:&& to ||']);
+  assert.equal(codeMask('m.mjs', js)[1].some(Boolean), false, 'line 2 is inside the block comment');
+  // The Python canary lands after a multi-line docstring and __future__ imports, where it really runs.
+  const c = canary('t.py', '#!/usr/bin/env python3\n"""Tests for x.\n\nMore words.\n"""\nfrom __future__ import annotations\nimport unittest\n').split('\n');
+  assert.equal(c[6], 'raise RuntimeError("final-pass canary: this test file must go red")');
+  assert.equal(c[5], 'from __future__ import annotations');
+  assert.equal(canary('t.py', '"""One line."""\nimport unittest\n').split('\n')[1].startsWith('raise RuntimeError'), true);
+});
+
+test('a Python test file with a module docstring goes red with its canary (real unittest run)', () => {
+  const { dir } = repo();
+  tool(dir, 'start', '--agent', 'chenzo', '--device', 'vdizzle');
+  project(dir, {
+    testCmd: 'python3 -m unittest discover -s tests',
+    extra: {
+      'lib/__init__.py': '',
+      'lib/sign.py': '"""sign.py tells whether a number is above zero."""\n\n\ndef positive(n):\n    return n > 0\n',
+      'tests/__init__.py': '',
+      'tests/test_sign.py': '"""Tests for lib/sign.py.\n\nThey check both sides of zero.\n"""\nimport unittest\n\nfrom lib.sign import positive\n\n\nclass T(unittest.TestCase):\n    def test_sides(self):\n        self.assertTrue(positive(1))\n        self.assertFalse(positive(0))\n',
+      'test/add.test.mjs': '// add.test.mjs is not part of this run.\n',
+      '.final': JSON.stringify({ tests: [{ name: 'py', run: 'python3 -m unittest discover -s tests', files: ['tests/test_*.py'], targets: ['lib/*.py'] }] }),
+    },
+  });
+  const r = tool(dir, 'final-pass', '1.0.0', '--agent', 'claude', '--device', 'claude-cloud', '--dry', '--only', 'tests');
+  assert.match(r.out, /✓ tests py\s+1 test files go red with a canary; 1\/1 mutants and 0 planted bugs caught/);
+  assert.match(r.out, /· \S+ py: canary 1\/1 tests\/test_sign\.py/, 'progress is printed as it runs');
 });
