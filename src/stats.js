@@ -1,3 +1,4 @@
+// PURPOSE: Stats module or file in honeycomb-research.
 export function median(values) {
   const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
   if (v.length === 0) return null;

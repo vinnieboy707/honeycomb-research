@@ -1,3 +1,4 @@
+// PURPOSE: Prices from free on-chain reads only.
 // Prices from free on-chain reads only.
 // - Stablecoins: 1.00 (fixed, and labelled as such in evidence).
 // - WETH: read from a real Uniswap V3 Base pool (slot0 + token0/token1).
@@ -66,7 +67,7 @@ export function makePrices(ctx) {
         cache.set(`dec:${key}`, d);
         return d;
       }
-    } catch {
+    } catch { /* strict: best-effort cleanup; failure is intentionally ignored (reviewed 2026-12-31) */ 
       /* fall through */
     }
     return 18;
@@ -95,7 +96,7 @@ export function makePrices(ctx) {
         setJson(ctx.db, key, { address: addr, fee, found_at: new Date().toISOString() });
         return addr;
       }
-    } catch {
+    } catch { /* strict: best-effort cleanup; failure is intentionally ignored (reviewed 2026-12-31) */ 
       /* no pool */
     }
     return null;

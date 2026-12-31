@@ -1,3 +1,4 @@
+// PURPOSE: The project loop hub: after each cycle, post what is new to the Chronos.
 // The project loop hub: after each cycle, post what is new to the Chronos
 // Supabase project, through its one door for events:
 //

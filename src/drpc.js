@@ -1,3 +1,4 @@
+// PURPOSE: DRPC host shape and bounds, from the rpc-key-hygiene skill.
 // dRPC host shape and bounds, from the rpc-key-hygiene skill.
 // Free-tier numbers are the measured ones. No dRPC page states a paid batch,
 // log range or timeout, so a paid call keeps the free bounds and

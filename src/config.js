@@ -1,3 +1,4 @@
+// PURPOSE: Read .env from the repo root, the same file systemd loads through.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

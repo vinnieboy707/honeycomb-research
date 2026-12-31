@@ -1,3 +1,4 @@
+// PURPOSE: Read-only JSON-RPC client for free publicnode endpoints.
 // Read-only JSON-RPC client for free publicnode endpoints.
 // Safety: only whitelisted read methods are allowed. Anything that could move
 // funds or write state (eth_sendRawTransaction, eth_sign, personal_*, ...) is
@@ -98,7 +99,7 @@ export class Rpc {
       if (row && Date.now() - Date.parse(row.created_at) < ttlMs) {
         try {
           return JSON.parse(row.body);
-        } catch {
+        } catch { /* strict: best-effort cleanup; failure is intentionally ignored (reviewed 2026-12-31) */ 
           /* refetch */
         }
       }

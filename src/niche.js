@@ -1,3 +1,4 @@
+// PURPOSE: The stopping rule. An opportunity type clears the floor only when a measured.
 // The stopping rule. An opportunity type clears the floor only when a measured
 // net profit after gas stays positive, with at least 30 samples, at a size his
 // caps can reach. The live pipeline uses this rule through plans.js: a plan

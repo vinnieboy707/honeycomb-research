@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks hub.test for honeycomb-research.
 // The project loop hub: what this loop posts after a cycle, and the wire.
 //
 // Two stand-ins, each for one real thing:

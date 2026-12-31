@@ -1,3 +1,4 @@
+// PURPOSE: Compose plans from the fact registry, one pipeline.
 // Compose plans from the fact registry, one pipeline:
 // provider -> entry venue -> route -> exit venue -> repay.
 //

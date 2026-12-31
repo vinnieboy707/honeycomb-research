@@ -1,3 +1,4 @@
+-- PURPOSE: Honeycomb research loop: persistent state.
 -- Honeycomb research loop: persistent state.
 -- One file, all tables. Re-running this is safe (IF NOT EXISTS everywhere).
 

@@ -1,3 +1,4 @@
+// PURPOSE: Long-lived loop. systemd starts this, it survives reboots, and it resumes on.
 // Long-lived loop. systemd starts this, it survives reboots, and it resumes on
 // the persisted schedule instead of repeating work.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// PURPOSE: Entry point. npm run research / research:once / report / serve / ingest.
 // Entry point. npm run research / research:once / report / serve / ingest.
 import fs from 'node:fs';
 import path from 'node:path';

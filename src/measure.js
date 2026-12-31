@@ -1,3 +1,4 @@
+// PURPOSE: The measurement rule, enforced in code.
 // The measurement rule, enforced in code.
 // Every number the report prints must carry four things:
 //   n       how many samples back it

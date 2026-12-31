@@ -1,3 +1,4 @@
+// PURPOSE: Free data ingestion. Every read is a cached read, and every log request is.
 // Free data ingestion. Every read is a cached read, and every log request is
 // cut to the endpoint's 2,000-block window.
 

@@ -1,3 +1,4 @@
+// PURPOSE: Minimal keccak-256 (Ethereum flavour). No dependencies.
 // Minimal keccak-256 (Ethereum flavour). No dependencies.
 // Used to derive event topic0 and function selectors at runtime, so no
 // address/topic constant is guessed from memory.

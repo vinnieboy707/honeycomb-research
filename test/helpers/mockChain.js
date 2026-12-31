@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks mock Chain for honeycomb-research.
 // A fake JSON-RPC endpoint for offline tests. It answers read methods the same
 // way publicnode does, including refusing log ranges wider than 2,000 blocks.
 

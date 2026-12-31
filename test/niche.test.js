@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks niche.test for honeycomb-research.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateNiche } from '../src/niche.js';

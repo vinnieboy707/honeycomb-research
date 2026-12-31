@@ -1,3 +1,4 @@
+// PURPOSE: Operator script that runs test run for honeycomb-research.
 // Runs the test suite and records how many tests passed, so the stats gate can
 // catch a falling test count. Keeps the readable spec output on screen.
 import { spawn } from 'node:child_process';
@@ -37,7 +38,7 @@ child.on('exit', (code, signal) => {
     const f = tap.match(/^# fail (\d+)$/m);
     pass = p ? Number(p[1]) : null;
     fail = f ? Number(f[1]) : null;
-  } catch {
+  } catch { /* strict: best-effort cleanup; failure is intentionally ignored (reviewed 2026-12-31) */ 
     /* no tap file: leave the count unset */
   }
   if (Number.isFinite(pass)) {

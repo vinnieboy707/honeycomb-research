@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks plans.test for honeycomb-research.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

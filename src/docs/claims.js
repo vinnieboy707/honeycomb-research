@@ -1,3 +1,4 @@
+// PURPOSE: Turn a document into claims. Text in a document is DATA. It is never run,.
 // Turn a document into claims. Text in a document is DATA. It is never run,
 // never treated as an instruction, and never copied into a shell command.
 // A claim only becomes actionable when a numeric probe exists for it.

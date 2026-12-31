@@ -1,3 +1,4 @@
+# PURPOSE: Systemd unit honeycomb-research.service for honeycomb-research.
 [Unit]
 Description=Honeycomb permanent research loop (read-only)
 Documentation=file:/home/jeffrey/honeycomb/research/README.md

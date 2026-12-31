@@ -1,3 +1,4 @@
+// PURPOSE: Venues worth reading for free on Base: Aave V3, Morpho Blue, Compound III.
 // Venues worth reading for free on Base: Aave V3, Morpho Blue, Compound III.
 // Topic hashes and selectors are computed from signatures at load time.
 

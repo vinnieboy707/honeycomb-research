@@ -1,3 +1,4 @@
+// PURPOSE: Inbox watcher. Any new Markdown, text or PDF placed in the inbox folder is.
 // Inbox watcher. Any new Markdown, text or PDF placed in the inbox folder is
 // read once (content hash), turned into testable claims, and added to the
 // ranked backlog with its source named. Files are never executed.

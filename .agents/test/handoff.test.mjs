@@ -1,3 +1,4 @@
+// PURPOSE: Tests for .agents/handoff.mjs. Every test runs the real tool against a real git repository with the real hooks.
 // Tests for .agents/handoff.mjs. Every test runs the real tool against a real git repository with the real hooks
 // installed and, where a push matters, a real (bare, on-disk) remote. Nothing is stubbed: the hooks fire because git
 // fires them.

@@ -1,3 +1,4 @@
+// PURPOSE: The fact registry. The loop keeps only facts a plan can use.
 // The fact registry. The loop keeps only facts a plan can use:
 // chain id, venue, contract address, function signature, fee in bps, borrow
 // limit, decimals, auth requirement, cooldown, oracle source. Every fact keeps

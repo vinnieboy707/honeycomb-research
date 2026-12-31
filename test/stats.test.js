@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks stats.test for honeycomb-research.
 // The figures of each reading are kept as history, and the gate refuses a
 // regression. These tests cover both.
 import test from 'node:test';

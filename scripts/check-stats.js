@@ -1,3 +1,4 @@
+// PURPOSE: Operator script that runs check stats for honeycomb-research.
 // The regression gate. Compares the committed truth in data/stats.json with what
 // the loop holds now, and prints one PASS or FAIL line per rule with the two
 // numbers it compared. Exit code 1 when any rule fails.

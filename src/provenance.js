@@ -1,3 +1,4 @@
+// PURPOSE: Address provenance rule (from the stats-gate skill): every address a.
 // Address provenance rule (from the stats-gate skill): every address a
 // reference document states must have a chain read on its own chain. A
 // document names its chain in the header (`chain: base`) and, when it does,

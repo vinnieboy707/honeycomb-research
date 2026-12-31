@@ -1,3 +1,4 @@
+// PURPOSE: Free ntfy alert. Best effort: a failed alert never stops the loop, and the.
 // Free ntfy alert. Best effort: a failed alert never stops the loop, and the
 // topic is never printed to the log.
 

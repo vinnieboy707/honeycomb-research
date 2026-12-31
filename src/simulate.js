@@ -1,3 +1,4 @@
+// PURPOSE: Simulate a composed plan against real Base data, at one block per cycle.
 // Simulate a composed plan against real Base data, at one block per cycle.
 //
 // The swap maths is the Uniswap V3 formula, so slippage is measured from the

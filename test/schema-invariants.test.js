@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks schema invariants.test for honeycomb-research.
 // Holds the schema invariants from the schema-invariants skill: names stay,
 // and the E-012 constraint (one plan sample per plan per block) refuses a
 // duplicate row. Uses a temp database so data/ is never touched.

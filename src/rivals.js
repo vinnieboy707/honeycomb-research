@@ -1,3 +1,4 @@
+// PURPOSE: The rival miner.
 // The rival miner.
 //
 // Chenzo's point: reading old blocks does not win a block, but it wins the

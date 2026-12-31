@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks keccak.test for honeycomb-research.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { keccak256, selector, eventTopic } from '../src/keccak.js';

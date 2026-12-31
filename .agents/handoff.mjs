@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// PURPOSE: HANDOFF — one shared handoff for every agent that commits here (Claude sessions, Freebuff, Chenzo).
 // HANDOFF — one shared handoff for every agent that commits here (Claude sessions, Freebuff, Chenzo).
 //
 // Why: two agents working from two queues finished the same task twice. This file makes the repository itself the

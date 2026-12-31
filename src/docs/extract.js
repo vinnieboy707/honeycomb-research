@@ -1,3 +1,4 @@
+// PURPOSE: Text extraction for the inbox: Markdown, plain text and PDF.
 // Text extraction for the inbox: Markdown, plain text and PDF.
 // PDFs are read with a small, local extractor: inflate text streams and pull
 // the strings out of Tj/TJ operators. A scanned PDF yields no text, and the

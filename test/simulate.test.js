@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks simulate.test for honeycomb-research.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { midUsdcPerWeth, swap, simulateOne } from '../src/simulate.js';

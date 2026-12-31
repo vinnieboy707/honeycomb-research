@@ -1,3 +1,4 @@
+// PURPOSE: Figures of this moment, kept as history.
 // Figures of this moment, kept as history.
 //
 // Every report writes one row to stats_history and rewrites data/stats.json.

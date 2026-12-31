@@ -1,3 +1,4 @@
+// PURPOSE: Db module or file in honeycomb-research.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -126,7 +127,7 @@ export function eventsFor(db, { venue = null, sinceBlock = 0 } = {}) {
 export function closeDb(db) {
   try {
     db.close();
-  } catch {
+  } catch { /* strict: best-effort cleanup; failure is intentionally ignored (reviewed 2026-12-31) */ 
     /* ignore */
   }
 }

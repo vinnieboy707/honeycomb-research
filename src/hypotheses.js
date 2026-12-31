@@ -1,3 +1,4 @@
+// PURPOSE: One numeric probe per hypothesis. Every probe returns a status and a number.
 // One numeric probe per hypothesis. Every probe returns a status and a number:
 // confirmed (the number supports it), dead (the number kills it), collecting
 // (not enough samples yet), or blocked (the data this probe needs is missing).

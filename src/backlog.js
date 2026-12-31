@@ -1,3 +1,4 @@
+// PURPOSE: Ranked backlog: load the seed file once, then order by priority.
 // Ranked backlog: load the seed file once, then order by priority.
 
 import fs from 'node:fs';

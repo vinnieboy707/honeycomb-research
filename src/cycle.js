@@ -1,3 +1,4 @@
+// PURPOSE: One cycle of the pipeline, in the order Chenzo set.
 // One cycle of the pipeline, in the order Chenzo set:
 //   1. read free Base data and every document it has (fact registry)
 //   2. compose plans from the registry, blocked plans named

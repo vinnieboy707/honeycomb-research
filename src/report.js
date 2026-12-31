@@ -1,3 +1,4 @@
+// PURPOSE: The living report. One phone-sized page, rewritten at the end of every cycle.
 // The living report. One phone-sized page, rewritten at the end of every cycle.
 //
 // The page leads with what Chenzo asked for: the ranked plan table, the top
