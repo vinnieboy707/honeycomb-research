@@ -2,7 +2,7 @@
 
 > **Purpose (plain words):** A research loop that reads free public chain data and protocol documents, builds flash-loan plans, simulates each plan on real Base data, and keeps only plans that still make money after fees. It never signs, sends, deploys or holds wallet keys.
 >
-> **Status, verified 2026-12-31:** **WORKING.** Check: `npm test` (runs `node scripts/test-run.js`) 74 pass, 0 fail, exit 0. Not deployed to a public URL: it is made to run on the owner's server (`vdizzle`) under a 15-minute systemd timer, which was not re-checked from here. Included in the USB "works" folder.
+> **Status, verified 2026-12-31:** **WORKING.** Check: `npm run check:all` 98 pass, 0 fail, exit 0; conformance check passes (24 pass, 31 not applicable). Not deployed to a public URL: it is made to run on the owner's server (`vdizzle`) under a 15-minute systemd timer, which was not re-checked from here. Included in the USB "works" folder.
 > **USB page:** https://vinnieboy707.github.io/chronos-docs/usb/out/INDEX.html
 
 ## How to use (beginner)
@@ -103,6 +103,7 @@ Off unless `HUB_SUPABASE_URL` and `HUB_SUPABASE_KEY` are both set, in the enviro
 - `uniswap-v3-base.md` — factory, fee tiers, `slot0`/`liquidity`
 - `uniswap-v3-weth-usdc-500.md` — 0.05% pool address and 5 bps fee
 - `uniswap-v3-weth-usdc-3000.md` — 0.30% pool address and 30 bps fee
+- `drpc-paid.md` — dRPC paid-tier bounds and the paid-vs-free key hygiene rule
 
 Add a document to `docs/reference/` or the inbox, and the next cycle registers what it states. That is how a blocked plan gets unblocked.
 
@@ -121,6 +122,10 @@ All in `.env` (defaults in `src/config.js`). `src/config.js` reads `.env` from t
 | `RESEARCH_FLOOR_USD` | 5 | floor used by the volume hypothesis |
 
 A price is never invented. Stablecoins are priced at $1.00 and labelled as such. WETH is priced from a real Uniswap V3 pool read. If a price is unavailable, the number stays `null` and the plan reports it.
+
+## Docs
+- [docs/COVERAGE_MAP.md](docs/COVERAGE_MAP.md) — every export, service, schema and entry point with its test or gap, and the AGENTS.md rules.
+- [docs/VOCABULARY.md](docs/VOCABULARY.md) — shared terms, each with its source and plain meaning, enforced by `test/policy.test.js`.
 
 ## Files
 

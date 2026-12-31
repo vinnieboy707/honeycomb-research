@@ -19,6 +19,7 @@
     "rivals": "node src/cli.js rivals",
     "check:stats": "node scripts/check-stats.js",
     "check": "npm test && npm run check:stats",
+    "check:all": "node scripts/check-all.js",
     "stats": "node src/cli.js stats"
   }
 }

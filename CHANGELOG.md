@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Conformance check (`scripts/conformance-check.js`, `test/conformance.test.js`), vocabulary and policy-source gate (`docs/VOCABULARY.md`, `test/policy.test.js`), export tests (`test/exports.test.js`), coverage map (`docs/COVERAGE_MAP.md`) and the one command `npm run check:all` (2026-12-31).
+
 - Handoff kit 1.1.0: Claude's final pass (tools can break, tests can fail, files do what they say) gates every
 - Handoff kit 1.1.1: the Python canary lands after a module docstring (it was inside it, so those test files looked unable to fail), mutants are planted only in code (never in comments, strings or docstrings), the mutant sample stays the same while the code is unchanged, long runs print progress, and docs may name `FINAL.md` and release-time files.
 - Handoff kit 1.2.0: the final pass also checks every public function: it says what it does (comment, docstring or NatSpec), a test calls it, and every function the docs name exists (`final-pass <version> --only functions`).

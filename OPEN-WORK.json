@@ -469,6 +469,28 @@
       "owner": "claude",
       "progress": [],
       "estimateMin": 15
+    },
+    {
+      "id": "tests-conformance-and-vocabulary-gate-for-honeyc",
+      "title": "Tests, conformance and vocabulary gate for honeycomb-research",
+      "state": "open",
+      "opened": "2026-12-31T22:03:47Z",
+      "next": "none - gate green",
+      "route": "not started",
+      "owner": "freebuff",
+      "progress": [
+        {
+          "at": "2026-12-31T22:03:56Z",
+          "note": "freebuff: Added conformance check R01-R55, vocabulary/policy-source gate, export tests, coverage map, check:all; fixed env canon (DRPC_API_KEY) and docs links"
+        }
+      ],
+      "claim": {
+        "agent": "freebuff",
+        "device": "freebuff-cloud",
+        "branch": "main",
+        "at": "2026-12-31T22:03:56Z",
+        "expires": "2027-01-01T02:03:56Z"
+      }
     }
   ]
 }
