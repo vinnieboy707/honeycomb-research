@@ -1,3 +1,4 @@
+// PURPOSE: Test file that checks policy.test for honeycomb-research.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -103,7 +104,7 @@ test('runtime output is not tracked and data/ holds only inputs', () => {
   const gitignore = read('.gitignore');
   for (const p of ['data/*.sqlite', 'data/test-report.tap', 'data/test-count.json']) assert.ok(gitignore.includes(p), `.gitignore lost ${p}`);
   let tracked = null;
-  try { tracked = execFileSync('git', ['-C', ROOT, 'ls-files', 'data'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); } catch { /* fixture tree without .git: ignore list checked above */ }
+  try { tracked = execFileSync('git', ['-C', ROOT, 'ls-files', 'data'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); } catch { /* strict: fixture tree without .git; the ignore list is checked above */ }
   if (tracked) {
     const runtime = tracked.filter((f) => /\.(sqlite|sqlite-.*|tap|log)$/.test(f) || f.endsWith('test-count.json'));
     assert.deepEqual(runtime, [], `runtime files committed: ${runtime.join(', ')}`);

@@ -4,7 +4,7 @@
 
 Repository purpose: Research loop that reads public chain data and protocol docs, builds and simulates flash-loan plans, and keeps only plans that pay after fees.
 
-Counts: 104 active, 0 unused (archived), 0 orphaned, 0 duplicate, 0 missing; 0 external.
+Counts: 113 active, 0 unused (archived), 0 orphaned, 0 duplicate, 0 missing; 0 external.
 
 Status key: active = referenced and used; unused = dead and archived under archive/; orphaned = defined here with no caller or reader; duplicate = copy of another file or repo; missing = expected but absent.
 
@@ -36,7 +36,9 @@ Status key: active = referenced and used; unused = dead and archived under archi
 | `data/rivals/ethereum-26596440-26625239.jsonl` | JSON data or configuration for ethereum 26596440 26625239 in honeycomb-research. | active | used: referenced by the repository. |
 | `data/stats.json` | JSON data or configuration for stats in honeycomb-research. | active | used: referenced by the repository. |
 | `deploy/honeycomb-research.service` | Systemd unit honeycomb-research.service for honeycomb-research. | active | used: referenced by the repository. |
+| `docs/COVERAGE_MAP.md` | Documents COVERAGE_MAP — honeycomb-research. | active | used: referenced by the repository. |
 | `docs/FILE_PURPOSES.md` | Generated index of every file's purpose and status in this repository. | active | used: generated index of every tracked file. |
+| `docs/VOCABULARY.md` | Documents VOCABULARY — shared terms, sources and plain meanings (honeycomb-research). | active | used: referenced by the repository. |
 | `docs/agents-rules.json` | JSON data or configuration for agents rules in honeycomb-research. | active | used: referenced by the repository. |
 | `docs/file-purposes.json` | Configuration for the purpose index and file verdicts. | active | used: referenced by the repository. |
 | `docs/reference/aave-v3-base.md` | Documents Aave V3 on Base. | active | used: referenced by the repository. |
@@ -61,9 +63,13 @@ Status key: active = referenced and used; unused = dead and archived under archi
 | `handoff/log/20261219T042200604Z-claude-claude-cloud-29f3f8.md` | Markdown document 20261219 T042200604 Z claude claude cloud 29f3f8 for honeycomb-research. | active | used: referenced by the repository. |
 | `handoff/log/20261219T043131360Z-claude-claude-cloud-aa753e.md` | Markdown document 20261219 T043131360 Z claude claude cloud aa753e for honeycomb-research. | active | used: referenced by the repository. |
 | `handoff/log/20261219T043844489Z-claude-claude-cloud-7477f0.md` | Markdown document 20261219 T043844489 Z claude claude cloud 7477f0 for honeycomb-research. | active | used: referenced by the repository. |
+| `handoff/log/20261231T220356196Z-freebuff-freebuff-cloud-698792.md` | Markdown document 20261231 T220356196 Z freebuff freebuff cloud 698792 for honeycomb-research. | active | used: referenced by the repository. |
+| `handoff/log/20261231T220928200Z-freebuff-freebuff-cloud-08317f.md` | Markdown document 20261231 T220928200 Z freebuff freebuff cloud 08317f for honeycomb-research. | active | used: referenced by the repository. |
 | `package.json` | JSON data or configuration for package in honeycomb-research. | active | used: referenced by the repository. |
 | `scripts/agents_rules.py` | Check each repository against the machine-checkable rules in its root AGENTS.md and fail on any break. | active | used: referenced by the repository. |
+| `scripts/check-all.js` | Operator script that runs check all for honeycomb-research. | active | used: referenced by the repository. |
 | `scripts/check-stats.js` | Operator script that runs check stats for honeycomb-research. | active | used: referenced by the repository. |
+| `scripts/conformance-check.js` | Operator script that runs conformance check for honeycomb-research. | active | used: referenced by the repository. |
 | `scripts/file_purposes.py` | Operator script that runs file purposes for honeycomb-research. | active | used: referenced by the repository. |
 | `scripts/test-run.js` | Operator script that runs test run for honeycomb-research. | active | used: referenced by the repository. |
 | `src/alert.js` | Free ntfy alert. Best effort: a failed alert never stops the loop, and the. | active | used: referenced by the repository. |
@@ -95,9 +101,11 @@ Status key: active = referenced and used; unused = dead and archived under archi
 | `src/stats.js` | Stats module or file in honeycomb-research. | active | used: referenced by the repository. |
 | `src/statsnap.js` | Figures of this moment, kept as history. | active | used: referenced by the repository. |
 | `src/venues.js` | Venues worth reading for free on Base: Aave V3, Morpho Blue, Compound III. | active | used: referenced by the repository. |
+| `test/conformance.test.js` | Test file that checks conformance.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/cycle.test.js` | Test file that checks cycle.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/db.test.js` | Test file that checks db.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/docs.test.js` | Test file that checks docs.test for honeycomb-research. | active | used: referenced by the repository. |
+| `test/exports.test.js` | Test file that checks exports.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/facts.test.js` | Test file that checks facts.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/helpers/mockChain.js` | Test file that checks mock Chain for honeycomb-research. | active | used: referenced by the repository. |
 | `test/hub.test.js` | Test file that checks hub.test for honeycomb-research. | active | used: referenced by the repository. |
@@ -105,6 +113,7 @@ Status key: active = referenced and used; unused = dead and archived under archi
 | `test/measure.test.js` | Test file that checks measure.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/niche.test.js` | Test file that checks niche.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/plans.test.js` | Test file that checks plans.test for honeycomb-research. | active | used: referenced by the repository. |
+| `test/policy.test.js` | Test file that checks policy.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/provenance.test.js` | Test file that checks provenance.test for honeycomb-research. | active | used: referenced by the repository. |
 | `test/purpose-rules.test.js` | Fail when a source file lacks a purpose line or an active file is unreferenced, and when the repository breaks an AGENTS.md rule. | active | used: referenced by the repository. |
 | `test/report.test.js` | Test file that checks report.test for honeycomb-research. | active | used: referenced by the repository. |

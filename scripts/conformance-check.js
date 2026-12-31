@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// PURPOSE: Operator script that runs conformance check for honeycomb-research.
 // Conformance check for honeycomb-research against the root rule list (AGENT_RULES.md R01-R55)
 // and this repo's AGENTS.md. Prints pass / n/a / BROKEN lines; exits 1 listing every broken rule ID.
 // Usage: node scripts/conformance-check.js [root]

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// PURPOSE: Operator script that runs check all for honeycomb-research.
 // One command that runs every check in honeycomb-research and exits non-zero on any failure.
 // Usage: npm run check:all   (or: node scripts/check-all.js)
 import { spawnSync } from 'node:child_process';
