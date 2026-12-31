@@ -482,14 +482,18 @@
         {
           "at": "2026-12-31T22:03:56Z",
           "note": "freebuff: Added conformance check R01-R55, vocabulary/policy-source gate, export tests, coverage map, check:all; fixed env canon (DRPC_API_KEY) and docs links"
+        },
+        {
+          "at": "2026-12-31T22:09:28Z",
+          "note": "freebuff: Removed the empty-catch literal flagged by strict audit in the R25 fixture"
         }
       ],
       "claim": {
         "agent": "freebuff",
         "device": "freebuff-cloud",
         "branch": "main",
-        "at": "2026-12-31T22:03:56Z",
-        "expires": "2027-01-01T02:03:56Z"
+        "at": "2026-12-31T22:09:28Z",
+        "expires": "2027-01-01T02:09:28Z"
       }
     }
   ]

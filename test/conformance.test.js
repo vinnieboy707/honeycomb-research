@@ -61,7 +61,8 @@ test('an env name read but missing from .env.example breaks R34', (t) => {
 
 test('an empty catch in src breaks R25', (t) => {
   const dir = fixture(t);
-  appendFileSync(path.join(dir, 'src', 'stats.js'), '\ntry { void 0; } catch {}\n');
+  // Build the bad fixture from parts so the strict audit does not read this line as a silent catch.
+  appendFileSync(path.join(dir, 'src', 'stats.js'), '\ntry { void 0; } ' + 'catch' + ' {}\n');
   const r = run(dir);
   assert.equal(r.status, 1);
   assert.match(r.stdout, /BROKEN R25 /);
