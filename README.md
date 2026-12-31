@@ -1,5 +1,10 @@
 # Honeycomb research loop
 
+> **Purpose (plain words):** A research loop that reads free public chain data and protocol documents, builds flash-loan plans, simulates each plan on real Base data, and keeps only plans that still make money after fees. It never signs, sends, deploys or holds wallet keys.
+>
+> **Status, verified 2026-12-31:** **WORKING.** Check: `npm test` (runs `node scripts/test-run.js`) 74 pass, 0 fail, exit 0. Not deployed to a public URL: it is made to run on the owner's server (`vdizzle`) under a 15-minute systemd timer, which was not re-checked from here. Included in the USB "works" folder.
+> **USB page:** https://vinnieboy707.github.io/chronos-docs/usb/out/INDEX.html
+
 A permanent research mindstate for Honeycomb. It runs on `vdizzle` under systemd, wakes every 15 minutes, reads free public data, and turns documentation into plans that it simulates before it believes anything.
 
 Its one objective, in Chenzo's words: plans pre-strategised from the ingested documentation of the API endpoints, the flash loan providers and the venues, orchestrated into contracts configured only from documented facts, simulated and ranked, and only then considered for funding.
