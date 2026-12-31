@@ -5,6 +5,13 @@
 > **Status, verified 2026-12-31:** **WORKING.** Check: `npm test` (runs `node scripts/test-run.js`) 74 pass, 0 fail, exit 0. Not deployed to a public URL: it is made to run on the owner's server (`vdizzle`) under a 15-minute systemd timer, which was not re-checked from here. Included in the USB "works" folder.
 > **USB page:** https://vinnieboy707.github.io/chronos-docs/usb/out/INDEX.html
 
+## How to use (beginner)
+
+1. You need Node 22.13 or later. In this folder run `node src/cli.js init` once. It creates the database and the first report.
+2. Run one cycle with `node src/cli.js cycle`, or run the loop with `node src/cli.js run`.
+3. To read the report, run `node src/cli.js report` and `node src/cli.js serve`, then open `http://localhost:8090/`.
+4. To check the code, run `npm run check`. It runs the offline tests and the stats gate; both must exit 0.
+
 A permanent research mindstate for Honeycomb. It runs on `vdizzle` under systemd, wakes every 15 minutes, reads free public data, and turns documentation into plans that it simulates before it believes anything.
 
 Its one objective, in Chenzo's words: plans pre-strategised from the ingested documentation of the API endpoints, the flash loan providers and the venues, orchestrated into contracts configured only from documented facts, simulated and ranked, and only then considered for funding.
