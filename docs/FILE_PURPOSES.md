@@ -62,7 +62,7 @@ Status key: active = referenced and used; unused = dead and archived under archi
 | `handoff/log/20261219T043131360Z-claude-claude-cloud-aa753e.md` | Markdown document 20261219 T043131360 Z claude claude cloud aa753e for honeycomb-research. | active | used: referenced by the repository. |
 | `handoff/log/20261219T043844489Z-claude-claude-cloud-7477f0.md` | Markdown document 20261219 T043844489 Z claude claude cloud 7477f0 for honeycomb-research. | active | used: referenced by the repository. |
 | `package.json` | JSON data or configuration for package in honeycomb-research. | active | used: referenced by the repository. |
-| `scripts/agents_rules.py` | Operator script that runs agents rules for honeycomb-research. | active | used: referenced by the repository. |
+| `scripts/agents_rules.py` | Check each repository against the machine-checkable rules in its root AGENTS.md and fail on any break. | active | used: referenced by the repository. |
 | `scripts/check-stats.js` | Operator script that runs check stats for honeycomb-research. | active | used: referenced by the repository. |
 | `scripts/file_purposes.py` | Operator script that runs file purposes for honeycomb-research. | active | used: referenced by the repository. |
 | `scripts/test-run.js` | Operator script that runs test run for honeycomb-research. | active | used: referenced by the repository. |
