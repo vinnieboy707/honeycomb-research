@@ -43,9 +43,25 @@ test('every vocabulary term in docs/VOCABULARY.md names its source and plain mea
     assert.match(b, /^- Source: .+\S/m, `term missing Source: ${term}`);
     assert.match(b, /^- Meaning: .+\S/m, `term missing Meaning: ${term}`);
   }
-  for (const t of ['measurement rule', 'n', 'window', 'source', 'bound', 'provenance', 'read-only', 'refused']) {
+  for (const t of ['measurement rule', 'n', 'window', 'source', 'bound', 'provenance', 'read-only', 'refused', 'complete']) {
     assert.ok(blocks.some((b) => b.split('\n')[0].trim() === t), `required term missing: ${t}`);
   }
+});
+
+test('complete requires the full check ran, exited 0, every test passed and strict gates clean', () => {
+  const text = read('docs/VOCABULARY.md');
+  const block = text.split(/^### /m).slice(1).find((b) => b.split('\n')[0].trim().toLowerCase() === 'complete');
+  assert.ok(block, 'docs/VOCABULARY.md must define the term complete');
+  assert.match(block, /^- Source: .+\S/m, 'complete term missing Source');
+  const meaning = block.match(/^- Meaning: (.+)$/m);
+  assert.ok(meaning, 'complete term missing Meaning');
+  const plain = meaning[1].toLowerCase();
+  for (const clause of ['exit 0', 'every test', 'strict lint', 'strict typescript', 'strict python']) {
+    assert.ok(plain.includes(clause), `complete definition lost the clause "${clause}"`);
+  }
+  assert.match(plain, /was not run|skipped|did not exit 0/, 'complete definition must say an unrun, skipped or failing check is not complete');
+  assert.match(plain, /not complete/, 'complete definition must state the negative case');
+  assert.match(plain, /out of date|again/, 'complete definition must say a later code change makes the claim out of date');
 });
 
 test('no starred word in this repo policy files is left undefined', () => {

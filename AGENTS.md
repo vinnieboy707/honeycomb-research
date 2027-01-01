@@ -59,3 +59,4 @@ no wallet keys, no spend (README). It runs on `vdizzle` under systemd (`deploy/h
 - Configuration: optional `.env` (see `.env.example`; every value there is already the default). The hub key
   `HUB_SUPABASE_KEY` stays on the owner's machine and is never committed (README, "The project loop hub").
 - The full description, pipeline and measurement rule are in `README.md`; rival findings are in `RIVALS.md`.
+- **Complete** (strict meaning, `docs/VOCABULARY.md`): a project, component or item is complete only when its full check was run on the current code and exited 0, with every test passed and strict lint, strict TypeScript and strict Python clean where the project uses them. A check that was not run, was skipped, or did not exit 0 means not complete. This repo's full check is `npm run check:all`; `scripts/conformance-check.js` (R32, R52) and `test/policy.test.js` enforce the definition.

@@ -69,6 +69,31 @@ test('an empty catch in src breaks R25', (t) => {
   assert.match(r.stdout, /BROKEN R25 /);
 });
 
+test('removing a clause from the complete definition breaks R32 and R52', (t) => {
+  const dir = fixture(t);
+  const p = path.join(dir, 'docs/VOCABULARY.md');
+  const before = readFileSync(p, 'utf8');
+  const after = before.replace('strict Python clean', 'the remaining checks clean');
+  assert.notEqual(after, before, 'fixture must change the complete definition');
+  writeFileSync(p, after);
+  const r = run(dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /BROKEN R32 /);
+  assert.match(r.stdout, /BROKEN R52 /);
+});
+
+test('a README status line that claims complete without the check proof breaks R32', (t) => {
+  const dir = fixture(t);
+  const p = path.join(dir, 'README.md');
+  const before = readFileSync(p, 'utf8');
+  const after = before.replace('**WORKING.** Check: `npm run check:all` 98 pass, 0 fail, exit 0;', '**Complete.** Everything is done.');
+  assert.notEqual(after, before, 'fixture must change the README status line');
+  writeFileSync(p, after);
+  const r = run(dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /BROKEN R32 /);
+});
+
 test('a secret-shaped string in README breaks R26', (t) => {
   const dir = fixture(t);
   appendFileSync(path.join(dir, 'README.md'), `\n${'0x' + 'b'.repeat(64)}\n`);

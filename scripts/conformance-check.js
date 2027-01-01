@@ -33,6 +33,74 @@ const run = (args, timeout = 120000) => spawnSync(process.execPath, args, { cwd:
 const SECRET = /(0x)?[0-9a-fA-F]{64}|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi/;
 const agents = read('AGENTS.md') || '';
 
+// The strict meaning of complete (docs/VOCABULARY.md): the full check ran on the
+// current code, exited 0, and every test passed with strict lint, strict
+// TypeScript and strict Python clean where the project uses them. A check that was
+// not run, was skipped or did not exit 0 is not complete.
+const COMPLETE_CLAUSES = ['exit 0', 'every test', 'strict lint', 'strict typescript', 'strict python'];
+const NEGATED_COMPLETE = /\b(?:not|never|isn't|is not|was not|no longer|without)\s+(?:yet\s+)?(?:complete|completed)\b|\bincomplete\b/gi;
+
+function claimsComplete(text) {
+  return /\b(?:complete|completed)\b/i.test(String(text).replace(NEGATED_COMPLETE, ' '));
+}
+
+function hasCheckProof(text) {
+  return /\bexit(?:ed)? 0\b/i.test(text) && /npm run (?:check|check:all)/.test(text) && /\bpass(?:ed)?\b/i.test(text);
+}
+
+function completeDefinitionProblems() {
+  const vocab = read('docs/VOCABULARY.md') || '';
+  const block = vocab.split(/^### /m).slice(1).find((b) => b.split('\n')[0].trim().toLowerCase() === 'complete');
+  if (!block) return ['docs/VOCABULARY.md has no complete term'];
+  const problems = [];
+  if (!/^- Source: .+\S/m.test(block)) problems.push('complete term has no Source');
+  const meaning = block.match(/^- Meaning: (.+)$/m);
+  if (!meaning) return [...problems, 'complete term has no Meaning'];
+  const plain = meaning[1].toLowerCase();
+  for (const clause of COMPLETE_CLAUSES) {
+    if (!plain.includes(clause)) problems.push(`complete definition lost the clause "${clause}"`);
+  }
+  if (!/not complete/.test(plain)) problems.push('complete definition does not say a missing or failed check is not complete');
+  if (!/was not run|skipped|did not exit 0/.test(plain)) problems.push('complete definition does not cover an unrun, skipped or failing check');
+  return problems;
+}
+
+function completionClaimProblems() {
+  const problems = [];
+  const readme = read('README.md') || '';
+  for (const line of readme.split('\n')) {
+    if (!/^\s*>\s*\*\*Status\b/.test(line)) continue;
+    if (claimsComplete(line) && !hasCheckProof(line)) {
+      problems.push(`README.md status line claims complete without the check proof (npm run check/check:all, pass, exit 0): "${line.trim().slice(0, 120)}"`);
+    }
+  }
+  const changelog = read('CHANGELOG.md') || '';
+  const lines = changelog.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^#{1,6} /.test(lines[i]) || !claimsComplete(lines[i])) continue;
+    if (!hasCheckProof(lines.slice(i, i + 4).join('\n'))) {
+      problems.push(`CHANGELOG.md heading claims complete without the check proof: "${lines[i].trim().slice(0, 120)}"`);
+    }
+  }
+  const raw = read('OPEN-WORK.json');
+  if (raw) {
+    try {
+      const ledger = JSON.parse(raw);
+      for (const item of Array.isArray(ledger.items) ? ledger.items : []) {
+        if (!item || item.state !== 'done') continue;
+        const claimText = `${item.title || ''} ${item.next || ''} ${item.proof || ''}`;
+        if (!claimsComplete(claimText)) continue;
+        if (!hasCheckProof(String(item.proof || ''))) {
+          problems.push(`OPEN-WORK.json done item ${item.id || '<no id>'} claims complete without proof that names the check, pass and exit 0`);
+        }
+      }
+    } catch (error) {
+      problems.push(`OPEN-WORK.json does not parse: ${error.message}`);
+    }
+  }
+  return problems;
+}
+
 rule('R01', 'handoff kit and directive present', () => {
   if (!isFile('.agents/handoff.mjs')) return { broken: '.agents/handoff.mjs missing' };
   if (!isFile('.githooks/pre-commit')) return { broken: '.githooks/pre-commit missing' };
@@ -140,7 +208,8 @@ rule('R31', 'generated blocks never hand-edited', () => ({ na: 'no generated con
 rule('R32', 'evidence before claim', () => {
   if (!isFile('scripts/check-stats.js')) return { broken: 'scripts/check-stats.js missing' };
   if (!isFile('data/stats.json')) return { broken: 'data/stats.json missing' };
-  return null;
+  const bad = [...completeDefinitionProblems(), ...completionClaimProblems()];
+  return bad.length ? { broken: bad.join('; ') } : null;
 });
 rule('R33', 'fault fixes carry regression tests', () => {
   for (const t of ['test/conformance.test.js', 'test/policy.test.js', 'test/exports.test.js']) if (!isFile(t)) return { broken: `missing test ${t}` };

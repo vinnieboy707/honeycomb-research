@@ -79,3 +79,7 @@ A starred word (`*word*`) used in this repo's policies must have a `###` entry h
 ### check:all
 - Source: package.json scripts; AGENTS rule R54.
 - Meaning: the one command that runs the test suite, the stats/provenance gate and the conformance check, and exits non-zero if any fails.
+
+### complete
+- Source: README.md ("Status, verified"); AGENTS.md §1; this file.
+- Meaning: a project, component or item is complete only when its full check was run on the current code, exited 0, and every test passed, strict lint clean, strict TypeScript clean and strict Python clean (each where the project uses that language or tool). A check that was not run, was skipped, or did not exit 0 is not complete. A code change after the check makes the claim out of date until the check is run again. In this repository the full check is `npm run check:all`; this repository has no lint gate, no TypeScript code and no Python gate, so those clauses are marked not used here and the test and exit-0 clauses carry the claim.
