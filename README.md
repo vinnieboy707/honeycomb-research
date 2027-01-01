@@ -125,6 +125,7 @@ A price is never invented. Stablecoins are priced at $1.00 and labelled as such.
 
 ## Docs
 - [docs/COVERAGE_MAP.md](docs/COVERAGE_MAP.md) — every export, service, schema and entry point with its test or gap, and the AGENTS.md rules.
+- [docs/FILE_PURPOSES.md](docs/FILE_PURPOSES.md) — every file in the repository with its purpose and status.
 - [docs/VOCABULARY.md](docs/VOCABULARY.md) — shared terms, each with its source and plain meaning, enforced by `test/policy.test.js`.
 
 ## Files
